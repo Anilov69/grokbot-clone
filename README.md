@@ -52,7 +52,10 @@ Fill in these values in `.env`:
 
 | Variable | Purpose |
 | --- | --- |
-| `XAI_API_KEY` | Grok text and voice API access |
+| `LLM_BASE_URL` | OpenAI-compatible endpoint for the text agent (default `https://api.x.ai/v1`) |
+| `LLM_API_KEY` | Key for that provider (falls back to `XAI_API_KEY`) |
+| `LLM_MODEL` | Model name as the provider knows it (default `grok-4.7`) |
+| `XAI_API_KEY` | xAI access for voice, web/X search and server-side compaction |
 | `COMPOSIO_API_KEY` | App connections, tool catalog, and Google sign-in |
 | `ORGO_API_KEY` | Cloud computer access |
 | `ORGO_WORKSPACE_ID` | Workspace in which to create computers |
@@ -64,7 +67,27 @@ Generate a session secret with:
 openssl rand -hex 32
 ```
 
-Paste the result into `SESSION_SECRET`. The example environment file includes the local URLs, computer size, and optional voice settings. The default text model is `grok-4.7`; change `XAI_MODEL` to use another compatible model available to your account.
+Paste the result into `SESSION_SECRET`. The example environment file includes the local URLs, computer size, and optional voice settings. The default text model is `grok-4.7`; change `LLM_MODEL` (or `XAI_MODEL`) to use another compatible model available to your account.
+
+#### Model provider
+
+The text agent works with any OpenAI-compatible provider. Point it at one with `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`:
+
+```bash
+LLM_BASE_URL=https://api.openai.com/v1   # or http://localhost:11434/v1, OpenRouter, Groq, Together, LM Studio, vLLM, ...
+LLM_API_KEY=sk-...
+LLM_MODEL=gpt-5.2
+```
+
+The `LLM_*` variables win when both are set, and the `XAI_*` names still work as aliases for existing deployments. `LLM_API` controls which API is used: `auto` (the default when `LLM_BASE_URL` is set) tries the Responses API first and falls back to chat completions, `responses` forces the Responses API, and `chat` is for providers that only implement `/chat/completions`.
+
+You can also change the provider from **Settings > Model & provider** in the web app. Per-user settings override the server defaults, and the API key is stored encrypted (AES-256-GCM, with the key derived from `SESSION_SECRET`).
+
+Voice calls, X search and native xAI compaction still require `XAI_API_KEY`; on other providers history is compacted with a summary instead.
+
+#### Using it from Android (or any phone)
+
+The web UI is a PWA, so deploy `server` and `web` on a host reachable from the internet (see [Run a built version](#run-a-built-version)) and open `APP_URL` in Chrome on Android. Use **Add to Home screen** for a full-screen, app-like experience. The computer view streams over WebSocket/noVNC, which works in mobile Chrome; a wider screen is still nicer for heavy computer use.
 
 ### 3. Start the app
 

@@ -4,13 +4,62 @@ function req(name: string): string {
   return v;
 }
 
+/** First non-empty value among the given env names. */
+function pick(...names: string[]): string | undefined {
+  for (const n of names) if (process.env[n]) return process.env[n];
+  return undefined;
+}
+
+// The text agent runs on any OpenAI-compatible provider. LLM_* wins; the old
+// XAI_* names still work so existing deployments keep running unchanged.
+// Optional: a user can sign in and set the provider from the app instead.
+const llmApiKey = pick('LLM_API_KEY', 'XAI_API_KEY') ?? '';
+const llmModel = pick('LLM_MODEL', 'XAI_MODEL') ?? 'grok-4.7';
+const llmBaseUrl = (process.env.LLM_BASE_URL ?? 'https://api.x.ai/v1').replace(/\/+$/, '');
+function isXaiHost(url: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return host === 'x.ai' || host.endsWith('.x.ai');
+  } catch {
+    return false;
+  }
+}
+const llmApiEnv = process.env.LLM_API;
+const llmApi: 'responses' | 'chat' | 'auto' =
+  llmApiEnv === 'chat' || llmApiEnv === 'auto' || llmApiEnv === 'responses' ? llmApiEnv : process.env.LLM_BASE_URL ? 'auto' : 'responses';
+
+if (!process.env.XAI_API_KEY && !isXaiHost(llmBaseUrl)) {
+  console.warn(
+    '[env] XAI_API_KEY is not set while the text provider is not xAI: voice, X search and server-side compaction ' +
+      'will call api.x.ai with the LLM key and may fail. Set XAI_API_KEY to enable those features.',
+  );
+}
+
 export const env = {
   port: Number(process.env.PORT ?? 8787),
   appUrl: process.env.APP_URL ?? 'http://localhost:5173',
   /** Public URL of this server, used for OAuth callbacks. */
   serverUrl: process.env.SERVER_URL ?? `http://localhost:${process.env.PORT ?? 8787}`,
-  xaiKey: req('XAI_API_KEY'),
-  xaiModel: process.env.XAI_MODEL ?? 'grok-4.7',
+  /** OpenAI-compatible provider for the text agent (default: xAI). */
+  llmBaseUrl,
+  llmApiKey,
+  llmModel,
+  /** 'responses' (xAI/OpenAI style), 'chat' (chat completions only), or 'auto' (try responses, fall back). */
+  llmApi,
+  /** Allow a provider on this machine (e.g. Ollama at http://localhost:11434). */
+  llmAllowLocalProvider: process.env.LLM_ALLOW_LOCAL_PROVIDER !== '0',
+  /** Allow a provider on the LAN / any private address. Off by default (SSRF guard). */
+  llmAllowPrivateProviderUrls: process.env.LLM_ALLOW_PRIVATE_PROVIDER_URLS === '1',
+  /** Forward reasoning effort to non-xAI providers as `reasoning_effort`. */
+  llmSendReasoning: process.env.LLM_SEND_REASONING === '1',
+  /** Built-in search tools to send: 'xai', 'openai' (web search only) or 'none'; default xAI-only on api.x.ai. */
+  llmSearch: (() => {
+    const v = process.env.LLM_SEARCH;
+    return v === 'xai' || v === 'openai' || v === 'none' ? v : undefined;
+  })() as 'xai' | 'openai' | 'none' | undefined,
+  /** xAI key for voice, web/X search and server-side compaction; falls back to the LLM key. */
+  xaiKey: process.env.XAI_API_KEY ?? llmApiKey,
+  xaiModel: pick('XAI_MODEL', 'LLM_MODEL') ?? 'grok-4.7',
   composioKey: req('COMPOSIO_API_KEY'),
   orgoKey: req('ORGO_API_KEY'),
   /** Orgo workspace that holds every user's box. */

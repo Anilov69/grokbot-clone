@@ -1,8 +1,9 @@
-import OpenAI from 'openai';
 import { db, now } from '../db.js';
 import { env } from '../env.js';
+import { currentModel, isXaiProvider, openResponseStream, providerSearchTools } from '../llm.js';
 import { newId, sha256 } from '../lib/ids.js';
 import { hub } from '../lib/hub.js';
+import { withProviderForBot } from '../provider.js';
 import { appendHistory, appendRow, emitBot, getBotRow, getRow, loadHistory, setLive, updateRow } from '../store.js';
 import type { MessageBody, ToolCallBody } from '../types.js';
 import { composioTools, toolkitInfo } from '../composio.js';
@@ -10,8 +11,6 @@ import { systemPrompt } from './prompt.js';
 import { repairHistory } from './history.js';
 import { maybeCompact, noteUsage } from './memory.js';
 import { activityFor, functionSchemas, humanizeSlug, policyFor, runComposioTool, toolMap, type ToolCtx, type ToolResult } from './tools.js';
-
-const xai = new OpenAI({ apiKey: env.xaiKey, baseURL: 'https://api.x.ai/v1', timeout: 360_000 });
 
 export type Trigger =
   | { type: 'user'; text: string }
@@ -51,7 +50,8 @@ export function interrupt(botId: string) {
 /** Run a job in the bot's serial queue, after any running turn (e.g. a manual compaction). */
 export function runInBotQueue<T>(botId: string, job: () => Promise<T>): Promise<T> {
   const prev = queues.get(botId) ?? Promise.resolve();
-  const result = prev.then(job);
+  // Every job runs with its bot owner's provider settings.
+  const result = prev.then(() => withProviderForBot(botId, job));
   const next = result.then(() => {}, () => {});
   queues.set(botId, next);
   next.finally(() => { if (queues.get(botId) === next) queues.delete(botId); });
@@ -98,7 +98,16 @@ function triggerItem(t: Trigger): any | null {
 
 // ---------- the turn ----------
 
-async function runTurn(botId: string, trigger: Trigger) {
+/**
+ * Every turn runs inside its bot owner's provider context. Established here
+ * (not only at the queue entry) so a bot-to-bot message enqueued from inside
+ * another turn cannot inherit the sender's provider.
+ */
+async function runTurn(botId: string, trigger: Trigger): Promise<void> {
+  await withProviderForBot(botId, () => runTurnInner(botId, trigger));
+}
+
+async function runTurnInner(botId: string, trigger: Trigger) {
   const bot = getBotRow(botId);
   if (!bot) return;
   const userId: string = bot.user_id;
@@ -130,8 +139,7 @@ async function runTurn(botId: string, trigger: Trigger) {
     const tools = [
       ...functionSchemas(),
       ...(await composioTools(userId)),
-      { type: 'web_search' },
-      { type: 'x_search' },
+      ...providerSearchTools(),
     ];
 
     for (let step = 0; step < MAX_STEPS; step++) {
@@ -260,26 +268,30 @@ async function callModel(ctx: ToolCtx, tools: any[], signal: AbortSignal): Promi
   const input = [{ role: 'system', content: await systemPrompt(userId, botId) }, ...pruneImages(repairHistory(history))];
 
   const body: any = {
-    model: env.xaiModel,
+    model: currentModel(),
     input,
     tools,
-    reasoning: { effort: bot.effort ?? 'medium' },
     store: false,
-    include: ['reasoning.encrypted_content'],
-    prompt_cache_key: `grokbot:${botId}:${bot.generation}`,
-    safety_identifier: sha256(userId).slice(0, 32),
     stream: true,
   };
+  // Reasoning effort is understood by xAI and OpenAI-style Responses APIs; the
+  // cache and safety fields are xAI extensions.
+  if (isXaiProvider() || env.llmSendReasoning) body.reasoning = { effort: bot.effort ?? 'medium' };
+  if (isXaiProvider()) {
+    body.include = ['reasoning.encrypted_content'];
+    body.prompt_cache_key = `grokbot:${botId}:${bot.generation}`;
+    body.safety_identifier = sha256(userId).slice(0, 32);
+  }
 
   let stream: any;
   try {
-    stream = await xai.responses.create(body, { signal });
+    stream = await openResponseStream(body, { signal });
   } catch (e: any) {
     // If a Composio tool schema is rejected, retry with only our own tools.
-    if (e?.status === 400 && tools.length > functionSchemas().length + 2) {
+    if (e?.status === 400 && tools.length > functionSchemas().length + providerSearchTools().length) {
       console.warn('[agent] 400 with composio tools, retrying without:', e?.message);
-      body.tools = [...functionSchemas(), { type: 'web_search' }, { type: 'x_search' }];
-      stream = await xai.responses.create(body, { signal });
+      body.tools = [...functionSchemas(), ...providerSearchTools()];
+      stream = await openResponseStream(body, { signal });
     } else throw e;
   }
 

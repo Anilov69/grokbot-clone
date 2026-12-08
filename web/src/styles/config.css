@@ -214,3 +214,9 @@
 
 /* knob contrasts with the "on" track (matters for black bots in dark mode) */
 .toggle.is-on .toggle__knob { background: var(--bot-on-action, #FFFFFF); }
+
+/* ---------- model & provider settings ---------- */
+.provider-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.provider-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.provider-test { padding: 8px 10px; border-radius: 8px; background: var(--color-bg-tertiary); color: var(--color-text-secondary); font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.provider-test.is-ok { color: var(--color-text-primary); box-shadow: var(--color-border-secondary) 0 0 0 0.5px inset; }

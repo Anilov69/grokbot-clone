@@ -6,7 +6,9 @@
     "dev": "tsx watch --env-file=../.env src/index.ts",
     "start": "node --env-file=../.env dist/index.js",
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:llm": "tsx src/llm-chat.test.ts && tsx src/llm.test.ts && LLM_API=auto tsx src/llm.test.ts",
+    "test:provider": "DB_PATH=/tmp/grokbot-provider-test.db SESSION_SECRET=test COMPOSIO_API_KEY=x ORGO_API_KEY=y tsx src/provider.test.ts"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.12",

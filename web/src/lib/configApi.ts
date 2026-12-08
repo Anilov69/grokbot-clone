@@ -32,6 +32,22 @@ export interface ComputerDetails {
   hibernation: { idleMinutes: number; viewers: number; dryRun: boolean };
 }
 
+export interface ProviderStatus {
+  source: 'env' | 'custom' | 'custom-error';
+  baseUrl: string;
+  model: string;
+  api: 'responses' | 'chat' | 'auto';
+  hasKey: boolean;
+  keyHint: string | null;
+  isXai: boolean;
+  updatedAt: number | null;
+  error: string | null;
+  env: { baseUrl: string; model: string };
+}
+
+export interface ProviderTestResult { ok: boolean; latencyMs: number | null; model: string; error?: string }
+export interface ProviderDraft { baseUrl: string; model: string; api: 'responses' | 'chat' | 'auto'; apiKey?: string }
+
 export type BotPatch = Partial<Pick<Bot, 'name' | 'label' | 'description' | 'instructions' | 'avatarShape' | 'avatarColor' | 'effort' | 'mode'>>;
 
 export const configApi = {
@@ -58,6 +74,11 @@ export const configApi = {
   downloadFile: (botId: string, path: string) => req<{ url: string }>('POST', `/bots/${botId}/files/download`, { path }),
 
   computerDetails: () => req<ComputerDetails>('GET', '/computer/details'),
+
+  provider: () => req<ProviderStatus>('GET', '/provider'),
+  saveProvider: (p: ProviderDraft) => req<ProviderStatus>('PUT', '/provider', p),
+  resetProvider: () => req<ProviderStatus>('DELETE', '/provider'),
+  testProvider: (p: ProviderDraft) => req<ProviderTestResult>('POST', '/provider/test', p),
   wake: () => req<{ computer: ComputerState }>('POST', '/computer/ensure'),
   sleep: () => req<{ computer: ComputerState }>('POST', '/computer/suspend'),
   resetScreen: (botId: string) => req<{ ok: true }>('POST', `/bots/${botId}/screen/reset`),
