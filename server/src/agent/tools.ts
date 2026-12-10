@@ -12,6 +12,7 @@ import { createSubagent, deleteSubagent, listSubagents } from './subagents.js';
 import { createRoom, postToRoom } from './rooms.js';
 import type { ActivityKind } from '../types.js';
 import { Cron } from 'croner';
+import { env } from '../env.js';
 
 export interface ToolCtx {
   userId: string;
@@ -153,6 +154,35 @@ export const TOOLS: ToolDef[] = [
         );
       });
       return shot(ctx, `Opened ${a.url}.`);
+    },
+  },
+  {
+    name: 'save_page',
+    description:
+      'Create or update a shareable Page: a small self-contained HTML document (dashboard, report, tracker, comparison) the user opens by link. Pass page_id to update a page you made before. Pages are viewable by anyone with the link, so never include secrets, passwords or private data. Use inline CSS and vanilla JS; no external requests are needed.',
+    parameters: obj(
+      { title: { type: 'string' }, html: { type: 'string', description: 'A complete HTML document (<!doctype html>...)' }, page_id: { type: 'string', description: 'Existing page id to update' } },
+      ['title', 'html'],
+    ),
+    activity: 'drafting_file',
+    label: 'Building a page',
+    impl: async (a, ctx) => {
+      const title = String(a.title).slice(0, 120) || 'Page';
+      const html = String(a.html);
+      if (html.length > 2_000_000) return { output: 'Page is too large (max 2 MB).', summary: 'Page too large' };
+      const existing = a.page_id
+        ? (db.prepare('SELECT id FROM pages WHERE id=? AND user_id=?').get(String(a.page_id), ctx.userId) as any)
+        : null;
+      let id: string;
+      if (existing) {
+        id = existing.id;
+        db.prepare('UPDATE pages SET title=?, html=?, updated_at=? WHERE id=?').run(title, html, now(), id);
+      } else {
+        id = newId('pg');
+        db.prepare('INSERT INTO pages(id,bot_id,user_id,title,html,created_at,updated_at) VALUES (?,?,?,?,?,?,?)').run(id, ctx.botId, ctx.userId, title, html, now(), now());
+      }
+      const url = `${env.appUrl.replace(/\/+$/, '')}/p/${id}`;
+      return { output: JSON.stringify({ ok: true, id, url }), summary: `Page ready: ${url}` };
     },
   },
   {

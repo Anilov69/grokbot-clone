@@ -393,3 +393,18 @@ api.delete('/policies/:tool', (c) => {
 });
 
 api.route('/voice', voiceApi);
+
+// ---------- pages ----------
+api.get('/pages', (c) => {
+  const rows = db.prepare('SELECT id, bot_id, title, updated_at FROM pages WHERE user_id=? ORDER BY updated_at DESC').all(c.get('user').id);
+  return c.json({ pages: rows });
+});
+api.get('/pages/:id', (c) => {
+  const row = db.prepare('SELECT * FROM pages WHERE id=? AND user_id=?').get(c.req.param('id'), c.get('user').id) as any;
+  if (!row) return c.json({ error: 'not found' }, 404);
+  return c.json({ page: row, url: `${env.appUrl.replace(/\/+$/, '')}/p/${row.id}` });
+});
+api.delete('/pages/:id', (c) => {
+  const r = db.prepare('DELETE FROM pages WHERE id=? AND user_id=?').run(c.req.param('id'), c.get('user').id);
+  return c.json({ ok: r.changes > 0 });
+});

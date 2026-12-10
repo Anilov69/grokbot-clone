@@ -6,6 +6,7 @@ import path from 'node:path';
 import type { Server } from 'node:http';
 import { env } from './env.js';
 import { api } from './routes.js';
+import { db } from './db.js';
 import { attachVncRelay } from './vnc.js';
 import { initRoutines } from './routines.js';
 import { initTriggers } from './triggers.js';
@@ -32,6 +33,17 @@ app.route('/api/rooms', roomsApi);
 app.route('/api', api);
 app.route('/api', configApi);
 app.route('/api/provider', providerApi);
+
+// Public shareable Pages: anyone with the link can view them. The sandbox
+// CSP gives the page an opaque origin, so its scripts can't read app cookies.
+app.get('/p/:id', (c) => {
+  const row = db.prepare('SELECT html FROM pages WHERE id=?').get(c.req.param('id')) as any;
+  if (!row) return c.text('Page not found', 404);
+  c.header('Content-Security-Policy', 'sandbox allow-scripts allow-popups allow-forms allow-modals allow-downloads');
+  c.header('Referrer-Policy', 'no-referrer');
+  c.header('X-Content-Type-Options', 'nosniff');
+  return c.html(row.html);
+});
 
 // Serve the built web app in production.
 const webDist = path.resolve(new URL('.', import.meta.url).pathname, '../../web/dist');
