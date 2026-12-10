@@ -60,7 +60,8 @@ export const env = {
   /** xAI key for voice, web/X search and server-side compaction; falls back to the LLM key. */
   xaiKey: process.env.XAI_API_KEY ?? llmApiKey,
   xaiModel: pick('XAI_MODEL', 'LLM_MODEL') ?? 'grok-4.7',
-  composioKey: req('COMPOSIO_API_KEY'),
+  // Optional: without it the app runs fully, only Composio-powered apps/triggers are off.
+  composioKey: process.env.COMPOSIO_API_KEY ?? '',
   orgoKey: process.env.ORGO_API_KEY ?? '',
   /** 'orgo' (hosted, paid) or 'local' (Docker on this machine, free). */
   computerRuntime: process.env.COMPUTER_RUNTIME === 'local' ? 'local' : 'orgo',

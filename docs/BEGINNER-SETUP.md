@@ -43,13 +43,15 @@ Notepad. Fill in at least:
 
 ```
 LLM_API_KEY=your-key-here
-COMPOSIO_API_KEY=your-composio-key
 SESSION_SECRET=any-long-random-words
 ```
 
+(Optional) If you want your Bots to use apps like Gmail or Slack, also add
+`COMPOSIO_API_KEY=your-composio-key`. Without it everything else works fine.
+
 Where to get the keys:
 - **LLM_API_KEY**: from https://console.x.ai (create an API key).
-- **COMPOSIO_API_KEY**: from https://app.composio.dev (settings, API keys).
+- **COMPOSIO_API_KEY** (optional): from https://app.composio.dev (settings, API keys).
 - **SESSION_SECRET**: just type a long random phrase, e.g. `purple-otter-rain-42-mango-window`.
 
 Save the file in the `grokbot-clone` folder.
@@ -99,8 +101,8 @@ npm install
 cp .env.example .env
 nano .env
 ```
-Fill in `LLM_API_KEY`, `COMPOSIO_API_KEY` and `SESSION_SECRET` (see the Windows
-section for where to get each). Save with **Ctrl + O**, **Enter**, then exit with
+Fill in `LLM_API_KEY` and `SESSION_SECRET` (see the Windows section for where to
+get each). Add `COMPOSIO_API_KEY` too only if you want app connections. Save with **Ctrl + O**, **Enter**, then exit with
 **Ctrl + X**.
 
 ### 4. Start it
@@ -169,4 +171,4 @@ app): see `android/README.md`.
 | `npm install` errors | Check your internet connection, then run it again. |
 | Page does not open | Make sure `npm start` is still running (do not close the terminal). |
 | Phone cannot reach the PC | Same Wi-Fi? Firewall port 8787 open? Use the PC's IP, not `localhost`. |
-| `Missing env: COMPOSIO_API_KEY` | Fill it in `.env` (step 5 on Windows, step 3 on Linux). |
+| `Missing env: SESSION_SECRET` | Add a line like `SESSION_SECRET=purple-otter-rain-42` to `.env`. |

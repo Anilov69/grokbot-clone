@@ -144,6 +144,7 @@ export function ConnectAppsModal() {
   let body: React.ReactNode;
   if (error) body = <div className="apps-empty">Couldn’t load apps. {error}</div>;
   else if (!data && loading) body = <div className="apps-empty">Loading apps…</div>;
+  else if (data && data.enabled === false) body = <div className="apps-empty">App connections are not set up on this server. Everything else works without them; ask whoever runs the server to add a COMPOSIO_API_KEY if you want to connect apps like Gmail or Slack.</div>;
   else if (view.kind === 'connected') body = connectedApps.length ? <Section title="Connected" apps={connectedApps} onChanged={refresh} /> : <div className="apps-empty">No apps connected yet.</div>;
   else if (searching || view.kind === 'category') {
     body = apps.length ? (

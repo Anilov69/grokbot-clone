@@ -54,7 +54,7 @@ cp .env.example .env
 nano .env
 ```
 
-In the editor, fill in `LLM_API_KEY`, `COMPOSIO_API_KEY`, `SESSION_SECRET`
+In the editor, fill in `LLM_API_KEY`, `SESSION_SECRET`
 (any long random words) and add these two lines at the end:
 
 ```
