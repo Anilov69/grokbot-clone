@@ -62,6 +62,8 @@ export const env = {
   xaiModel: pick('XAI_MODEL', 'LLM_MODEL') ?? 'grok-4.7',
   composioKey: req('COMPOSIO_API_KEY'),
   orgoKey: process.env.ORGO_API_KEY ?? '',
+  /** 'orgo' (hosted, paid) or 'local' (Docker on this machine, free). */
+  computerRuntime: process.env.COMPUTER_RUNTIME === 'local' ? 'local' : 'orgo',
   /** Orgo workspace that holds every user's box. */
   orgoWorkspaceId: process.env.ORGO_WORKSPACE_ID ?? '',
   /** Orgo box size for new users. */

@@ -1,4 +1,5 @@
 import type { IncomingMessage, Server } from 'node:http';
+import net from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
 import { db } from './db.js';
 import { userFromCookieHeader } from './lib/auth.js';
@@ -140,36 +141,57 @@ export function attachVncRelay(server: Server) {
 async function relay(client: WebSocket, userId: string, botId: string, mode: 'watch' | 'control') {
   const fromClient = new ByteQueue();
   const fromUp = new ByteQueue();
-  let upstream: WebSocket | null = null;
+  let upSend: (b: Buffer) => void = () => {};
+  let upClose: () => void = () => {};
   let piping = false;
   const filter = new WatchFilter();
   const closeAll = (code = 1000, reason = '') => {
     try { client.close(code, reason.slice(0, 120)); } catch { /* */ }
-    try { upstream?.close(); } catch { /* */ }
+    try { upClose(); } catch { /* */ }
   };
 
   client.on('message', (data: Buffer) => {
     if (!piping) return fromClient.push(Buffer.from(data));
     const fwd = mode === 'watch' ? filter.feed(Buffer.from(data)) : Buffer.from(data);
-    if (fwd.length && upstream?.readyState === WebSocket.OPEN) upstream.send(fwd);
+    if (fwd.length) upSend(fwd);
   });
-  client.on('close', () => { viewerClosed(userId); fromClient.close(new Error('client closed')); try { upstream?.close(); } catch { /* */ } });
+  client.on('close', () => { viewerClosed(userId); fromClient.close(new Error('client closed')); try { upClose(); } catch { /* */ } });
   viewerOpened(userId); // keeps the computer awake while someone is watching (see idle.ts)
 
   try {
     const { computerId, screenId } = await screenFor(userId, botId);
     const { password } = await orgo.vncPassword(computerId);
-    const upUrl = `wss://www.orgo.ai/desktops/${computerId}/ws/websockify?token=${encodeURIComponent(password)}${screenId !== 'default' ? `&screen=${encodeURIComponent(screenId)}` : ''}`;
-    upstream = new WebSocket(upUrl, ['binary']);
-    upstream.on('message', (data: Buffer) => {
-      if (!piping) return fromUp.push(Buffer.from(data));
-      if (client.readyState === WebSocket.OPEN) client.send(data);
-    });
-    upstream.on('close', (code, reason) => { fromUp.close(new Error(`upstream closed ${code}`)); closeAll(1000, `upstream ${code} ${reason}`); });
-    upstream.on('error', (e) => { fromUp.close(e as Error); closeAll(1011, String(e)); });
-    await new Promise<void>((res, rej) => { upstream!.once('open', () => res()); upstream!.once('error', rej); });
+    // The local runtime exposes x11vnc on localhost (an extra capability, not part of
+    // the Orgo API). When present we relay a plain TCP RFB stream instead of a websocket.
+    const localPort: number | null = await (orgo as any).vncPort?.(computerId) ?? null;
+    let ready: Promise<void>;
+    if (localPort) {
+      const sock = net.connect(localPort, '127.0.0.1');
+      sock.on('data', (d: Buffer) => {
+        if (!piping) return fromUp.push(Buffer.from(d));
+        if (client.readyState === WebSocket.OPEN) client.send(d);
+      });
+      sock.on('close', () => { fromUp.close(new Error('upstream closed')); closeAll(1000, 'upstream closed'); });
+      sock.on('error', (e) => { fromUp.close(e); closeAll(1011, String(e)); });
+      upSend = (b) => { if (!sock.destroyed) sock.write(b); };
+      upClose = () => sock.destroy();
+      ready = new Promise<void>((res, rej) => { sock.once('connect', () => res()); sock.once('error', rej); });
+    } else {
+      const upUrl = `wss://www.orgo.ai/desktops/${computerId}/ws/websockify?token=${encodeURIComponent(password)}${screenId !== 'default' ? `&screen=${encodeURIComponent(screenId)}` : ''}`;
+      const upstream = new WebSocket(upUrl, ['binary']);
+      upstream.on('message', (data: Buffer) => {
+        if (!piping) return fromUp.push(Buffer.from(data));
+        if (client.readyState === WebSocket.OPEN) client.send(data);
+      });
+      upstream.on('close', (code, reason) => { fromUp.close(new Error(`upstream closed ${code}`)); closeAll(1000, `upstream ${code} ${reason}`); });
+      upstream.on('error', (e) => { fromUp.close(e as Error); closeAll(1011, String(e)); });
+      upSend = (b) => { if (upstream.readyState === WebSocket.OPEN) upstream.send(b); };
+      upClose = () => upstream.close();
+      ready = new Promise<void>((res, rej) => { upstream.once('open', () => res()); upstream.once('error', rej); });
+    }
+    await ready;
 
-    const serverInit = await upstreamHandshake(fromUp, (b) => upstream!.send(b), password);
+    const serverInit = await upstreamHandshake(fromUp, upSend, password);
     await browserHandshake(fromClient, (b) => client.send(b), serverInit);
     // Flush anything that arrived during the handshake, then switch to piping.
     piping = true;
@@ -178,7 +200,7 @@ async function relay(client: WebSocket, userId: string, botId: string, mode: 'wa
     const leftoverClient = fromClient.takeAll();
     if (leftoverClient.length) {
       const fwd = mode === 'watch' ? filter.feed(leftoverClient) : leftoverClient;
-      if (fwd.length) upstream.send(fwd);
+      if (fwd.length) upSend(fwd);
     }
   } catch (e: any) {
     console.warn('[vnc] relay failed', e?.message ?? e);

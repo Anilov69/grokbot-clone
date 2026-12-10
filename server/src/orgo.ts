@@ -1,3 +1,4 @@
+import { localRuntime } from './local.js';
 import { env } from './env.js';
 
 const BASE = 'https://www.orgo.ai/api';
@@ -50,7 +51,7 @@ export interface OrgoScreen { id: string; display: string; width: number; height
 
 const q = (screen?: string) => (screen && screen !== 'default' ? `?screen=${encodeURIComponent(screen)}` : '');
 
-export const orgo = {
+const orgoClient = {
   workspaces: () => call<any>('GET', '/workspaces'),
 
   createComputer: (name: string, idempotencyKey: string) =>
@@ -88,3 +89,10 @@ export const orgo = {
   exportFile: (id: string, path: string) =>
     call<{ url?: string; file?: { id: string; url?: string; filename?: string }; [k: string]: unknown }>('POST', '/files/export', { desktopId: id, path }, { timeoutMs: 180_000 }),
 };
+
+/**
+ * The active computer runtime. `COMPUTER_RUNTIME=local` swaps the paid Orgo cloud
+ * box for a free Xvfb desktop on this machine (see local.ts); every call site keeps
+ * using the same API.
+ */
+export const orgo: typeof orgoClient = env.computerRuntime === 'local' ? (localRuntime as unknown as typeof orgoClient) : orgoClient;

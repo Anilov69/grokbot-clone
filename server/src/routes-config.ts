@@ -1,3 +1,5 @@
+import { basename, join } from 'node:path';
+import { createReadStream } from 'node:fs';
 import { Hono } from 'hono';
 import { db, now } from './db.js';
 import './db-config.js';
@@ -7,6 +9,7 @@ import { requireUser, type AuthVars } from './lib/auth.js';
 import { getBotRow, listRoutines, listTasks } from './store.js';
 import { computerState, ensureComputer } from './computer.js';
 import { orgo } from './orgo.js';
+import { localFilePath } from './local.js';
 import { runInBotQueue } from './agent/loop.js';
 import { consolidateBot, historySize, maybeCompact, memoryConfig } from './agent/memory.js';
 import { idleConfig, viewerCount } from './idle.js';
@@ -200,6 +203,19 @@ configApi.post('/bots/:id/files/download', async (c) => {
   } catch (e: any) {
     return c.json({ error: String(e?.message ?? e).slice(0, 300) }, 502);
   }
+});
+
+// Local runtime only: serve files a bot exported from its desktop (see local.ts).
+configApi.get('/local-files/:id/:name', (c) => {
+  const user = c.get('user');
+  const id = c.req.param('id');
+  const name = basename(c.req.param('name'));
+  const box = db.prepare('SELECT orgo_id FROM computers WHERE user_id=?').get(user.id) as any;
+  if (!box?.orgo_id || box.orgo_id !== id) return c.json({ error: 'not found' }, 404);
+  const p = localFilePath(id, name);
+  if (!p) return c.json({ error: 'not found' }, 404);
+  c.header('Content-Disposition', `attachment; filename="${name.replace(/[^a-zA-Z0-9._-]/g, '_')}"`);
+  return c.body(createReadStream(p) as any, 200, { 'Content-Type': 'application/octet-stream' });
 });
 
 // ---------- computer: screens, reset, hibernation ----------
