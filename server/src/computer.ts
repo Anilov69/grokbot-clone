@@ -58,7 +58,7 @@ function mapStatus(s: string): ComputerState['status'] {
 
 /** Make sure the user's box exists and is running. Returns the Orgo computer UUID. */
 export function ensureComputer(userId: string): Promise<string> {
-  if (!env.orgoKey) {
+  if (!env.orgoKey && env.computerRuntime !== 'local') {
     setStatus(userId, 'error', { error: 'No computer runtime is configured. Set ORGO_API_KEY, or start the local runtime.' });
     return Promise.reject(new Error('No computer runtime is configured'));
   }
@@ -132,7 +132,7 @@ async function waitRunning(id: string, timeoutMs = 240_000) {
 /** First-boot setup: a profile dir for per-bot Chrome sessions. */
 async function prepareBox(id: string) {
   try {
-    await orgo.bash(id, undefined, 'mkdir -p /root/grokbot/profiles /root/grokbot/files && (which google-chrome || which chromium || which chromium-browser || which firefox) 2>/dev/null', 60);
+    await orgo.bash(id, undefined, `mkdir -p ${process.env.GROKBOT_PROFILES_DIR ?? '/root/grokbot/profiles'} ${process.env.GROKBOT_FILES_DIR ?? '/root/grokbot/files'} && (which google-chrome || which chromium || which chromium-browser || which firefox) 2>/dev/null`, 60);
   } catch { /* non-fatal */ }
 }
 

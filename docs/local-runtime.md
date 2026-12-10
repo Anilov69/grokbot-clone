@@ -10,7 +10,7 @@ On Ubuntu / Debian:
 
 ```bash
 sudo apt update
-sudo apt install -y xvfb x11vnc openbox xdotool scrot imagemagick chromium
+sudo apt install -y xvfb x11vnc openbox xdotool scrot imagemagick chromium xauth
 ```
 
 (`chromium` is optional but lets bots browse. Any Chromium/Firefox build works.)
@@ -25,6 +25,14 @@ COMPUTER_RUNTIME=local
 
 You can leave `ORGO_API_KEY` empty. Restart the server after changing it.
 
+Optional paths (default to the root layout used on the reference VPS, so set them
+if you run the server as a normal user):
+
+```bash
+GROKBOT_FILES_DIR=/home/me/grokbot/files
+GROKBOT_PROFILES_DIR=/home/me/grokbot/profiles
+```
+
 ## How it behaves
 
 - Each user gets one X display (`:40`, `:41`, …) and one shared desktop for all their bots.
@@ -33,5 +41,6 @@ You can leave `ORGO_API_KEY` empty. Restart the server after changing it.
 - Commands a bot runs with its terminal tool execute as the user running the
   server, in `data/local/<computer>/work`. This is not a sandbox: only run
   bots you trust on a machine you are happy to give them.
-- State (display number, VNC password, files) lives in `data/local/<computer>/`.
-  Deleting that folder resets the desktop; exported files go to its `files/`.
+- State (display number, VNC password, files) lives in `data/local/<computer>/`,
+  readable only by the server user. The reset button stops the desktop and
+  removes that folder; exported files go to its `files/`.
