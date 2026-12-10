@@ -21,10 +21,12 @@ import { configApi } from './routes-config.js';
 import { providerApi } from './routes-provider.js';
 import { startIdleWatcher } from './idle.js';
 import { startMemoryConsolidation } from './agent/memory.js';
+import { initMessaging } from './messaging.js';
 
 if (!desSelfTest()) throw new Error('DES self-test failed');
 initSubagents();
 initRooms();
+initMessaging();
 
 const app = new Hono();
 app.get('/api/health', (c) => c.json({ ok: true, model: env.llmModel }));

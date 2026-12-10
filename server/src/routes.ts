@@ -14,6 +14,7 @@ import { runRoutine, scheduleRoutine, unscheduleRoutine } from './routines.js';
 import { deleteEventTrigger } from './triggers.js';
 import { dispatchRoomMessage } from './agent/rooms.js';
 import { voiceApi } from './voice.js';
+import { createTelegramCode, handleSlackEvent, verifySlack } from './messaging.js';
 import type { AvatarColor, AvatarShape, Toolkit } from './types.js';
 
 export const api = new Hono<AuthVars>();
@@ -407,4 +408,21 @@ api.get('/pages/:id', (c) => {
 api.delete('/pages/:id', (c) => {
   const r = db.prepare('DELETE FROM pages WHERE id=? AND user_id=?').run(c.req.param('id'), c.get('user').id);
   return c.json({ ok: r.changes > 0 });
+});
+
+api.post('/messaging/telegram/code', (c) => c.json({ code: createTelegramCode(c.get('user').id), hint: 'Send /start <code> to your Telegram bot.' }));
+
+api.post('/messaging/slack/code', (c) => c.json({ code: createTelegramCode(c.get('user').id, 'slack'), hint: 'Send /start <code> in Slack.' }));
+
+// Public Slack Events API endpoint (authenticated by Slack's request signature, not a cookie).
+api.post('/slack/events', async (c) => {
+  const raw = await c.req.text();
+  const ts = c.req.header('x-slack-request-timestamp');
+  const sig = c.req.header('x-slack-signature');
+  if (!verifySlack(raw, ts, sig)) return c.json({ error: 'bad signature' }, 401);
+  let payload: any;
+  try { payload = JSON.parse(raw); } catch { return c.json({ error: 'bad json' }, 400); }
+  if (payload.type === 'url_verification') return c.json({ challenge: payload.challenge });
+  await handleSlackEvent(payload);
+  return c.json({ ok: true });
 });
