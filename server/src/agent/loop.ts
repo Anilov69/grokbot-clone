@@ -11,6 +11,7 @@ import { systemPrompt } from './prompt.js';
 import { repairHistory } from './history.js';
 import { maybeCompact, noteUsage } from './memory.js';
 import { activityFor, functionSchemas, humanizeSlug, policyFor, runComposioTool, toolMap, type ToolCtx, type ToolResult } from './tools.js';
+import { isMcpTool, mcpSchemas, runMcpTool } from '../mcp.js';
 
 export type Trigger =
   | { type: 'user'; text: string }
@@ -139,6 +140,7 @@ async function runTurnInner(botId: string, trigger: Trigger) {
     const tools = [
       ...functionSchemas(),
       ...(await composioTools(userId)),
+      ...(await mcpSchemas()),
       ...providerSearchTools(),
     ];
 
@@ -219,7 +221,11 @@ async function processCalls(ctx: ToolCtx, st: PendingState): Promise<boolean> {
       setLive(botId, { isRunning: true, activity: { kind: c.name === 'send_to_bot' ? 'messaging_named' : act.kind, detail, since: now() }, awaiting: null });
       try {
         const impl = toolMap.get(c.name);
-        res = impl ? await impl.impl(args, { ...ctx, depth: st.depth }) : await runComposioTool(ctx, c.name, args);
+        res = impl
+          ? await impl.impl(args, { ...ctx, depth: st.depth })
+          : isMcpTool(c.name)
+            ? await runMcpTool(c.name, args)
+            : await runComposioTool(ctx, c.name, args);
         updateRow(botId, c.rowSeq, { ...body, status: 'done', summary: res.summary });
       } catch (e: any) {
         res = { output: `Tool error: ${e?.message ?? e}` };
