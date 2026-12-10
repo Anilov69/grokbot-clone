@@ -1,0 +1,57 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:2:1-22:12
+INJECTED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:2:1-22:12
+INJECTED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:2:1-22:12
+INJECTED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:2:1-22:12
+	package
+		INJECTED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml
+	android:versionName
+		INJECTED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml
+	android:versionCode
+		INJECTED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml
+	xmlns:android
+		ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:2:11-69
+uses-permission#android.permission.INTERNET
+ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:4:3-65
+	android:name
+		ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:4:20-62
+application
+ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:6:3-21:17
+INJECTED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:6:3-21:17
+	android:extractNativeLibs
+		INJECTED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml
+	android:label
+		ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:7:5-37
+	android:icon
+		ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:8:5-41
+	android:theme
+		ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:10:5-68
+	android:usesCleartextTraffic
+		ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:9:5-40
+activity#com.grokbot.app.MainActivity
+ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:12:5-20:16
+	android:exported
+		ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:14:7-30
+	android:configChanges
+		ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:15:7-68
+	android:name
+		ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:13:7-35
+intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
+ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:16:7-19:23
+action#android.intent.action.MAIN
+ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:17:9-61
+	android:name
+		ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:17:17-58
+category#android.intent.category.LAUNCHER
+ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:18:9-69
+	android:name
+		ADDED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml:18:19-66
+uses-sdk
+INJECTED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml
+INJECTED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/AndroidManifest.xml

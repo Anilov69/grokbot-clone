@@ -1,0 +1,2 @@
+com.grokbot.app:string/app_name = 0x7f020000
+com.grokbot.app:drawable/ic_launcher = 0x7f010000

@@ -1,0 +1,26 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.grokbot.app-mergeDebugResources-2:/values/values.xml",
+            "map": [
+                {
+                    "source": "/home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/res/values/strings.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "2",
+                        "startOffsets": "53",
+                        "endColumns": "42",
+                        "endOffsets": "93"
+                    },
+                    "to": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "44",
+                        "endOffsets": "95"
+                    }
+                }
+            ]
+        }
+    ]
+}

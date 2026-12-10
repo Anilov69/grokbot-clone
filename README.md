@@ -33,6 +33,12 @@ Grokbot Clone recreates the Grok Bot experience with a runtime you can run and m
 
 Each user's Bots share one Orgo VM, with up to four separate Bot desktops active at once. Idle computers can sleep and wake when needed.
 
+## Guides
+
+New to this? Start with [Beginner setup](docs/BEGINNER-SETUP.md) (Windows, Linux, Android),
+then [Using the app](docs/USER-GUIDE.md). To put it online for free so anyone can use it:
+[Free hosting](docs/FREE-HOSTING.md).
+
 ## Quick start
 
 ### 1. Get the project

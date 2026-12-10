@@ -1,0 +1,7 @@
+com.grokbot.app-pngs-0 /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/build/generated/res/pngs/debug
+com.grokbot.app-resValues-1 /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/build/generated/res/resValues/debug
+com.grokbot.app-packageDebugResources-2 /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/build/intermediates/incremental/debug/packageDebugResources/merged.dir
+com.grokbot.app-packageDebugResources-3 /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
+com.grokbot.app-debug-4 /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/build/intermediates/merged_res/debug/mergeDebugResources
+com.grokbot.app-debug-5 /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/debug/res
+com.grokbot.app-main-6 /home/user/rakazo-home/bots/cmxf4d5znyt1mdm097u5rfhi7/grokbot-clone/android/app/src/main/res
