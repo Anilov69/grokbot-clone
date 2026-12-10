@@ -58,6 +58,10 @@ function mapStatus(s: string): ComputerState['status'] {
 
 /** Make sure the user's box exists and is running. Returns the Orgo computer UUID. */
 export function ensureComputer(userId: string): Promise<string> {
+  if (!env.orgoKey) {
+    setStatus(userId, 'error', { error: 'No computer runtime is configured. Set ORGO_API_KEY, or start the local runtime.' });
+    return Promise.reject(new Error('No computer runtime is configured'));
+  }
   const existing = inflight.get(userId);
   if (existing) return existing;
   const p = (async () => {
