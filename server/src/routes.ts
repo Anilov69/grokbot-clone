@@ -3,6 +3,7 @@ import { streamSSE } from 'hono/streaming';
 import { db, now } from './db.js';
 import { env } from './env.js';
 import { newId } from './lib/ids.js';
+import { AgentImportError, EFFORTS, MAX_INSTRUCTIONS, parseAgentFile } from './lib/agentImport.js';
 import { hub } from './lib/hub.js';
 import { createSession, destroySession, requireUser, userFromCookieHeader, type AuthVars } from './lib/auth.js';
 import { allLive, appendRow, clearConversation, emitBot, getBot, getBotRow, getRow, listBots, listRoutines, listRows, listTasks, toRoutine, updateRow } from './store.js';
@@ -28,13 +29,14 @@ function hashPick<T>(id: string, list: T[]): T {
   return list[h % list.length];
 }
 
-function createBot(userId: string, b: { name: string; label?: string; description?: string; instructions?: string; avatarShape?: string; avatarColor?: string; mode?: string; isPrimary?: boolean }) {
+function createBot(userId: string, b: { name: string; label?: string; description?: string; instructions?: string; avatarShape?: string; avatarColor?: string; mode?: string; isPrimary?: boolean; effort?: string }) {
   const id = newId('bot');
+  const effort = EFFORTS.includes(b.effort as (typeof EFFORTS)[number]) ? b.effort : 'medium';
   const shape = SHAPES.includes(b.avatarShape as AvatarShape) ? b.avatarShape : hashPick(id, SHAPES.slice(0, 13));
   const color = COLORS.includes(b.avatarColor as AvatarColor) ? b.avatarColor : hashPick(id, COLORS.filter((c) => c !== 'black'));
   db.prepare(
-    'INSERT INTO bots(id,user_id,name,label,description,instructions,avatar_shape,avatar_color,mode,is_primary,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-  ).run(id, userId, b.name.trim().slice(0, 60) || 'New Bot', b.label ?? '', b.description ?? '', b.instructions ?? '', shape, color, b.mode === 'teammate' ? 'teammate' : 'personal', b.isPrimary ? 1 : 0, now(), now());
+    'INSERT INTO bots(id,user_id,name,label,description,instructions,avatar_shape,avatar_color,mode,effort,is_primary,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+  ).run(id, userId, b.name.trim().slice(0, 60) || 'New Bot', b.label ?? '', b.description ?? '', (b.instructions ?? '').slice(0, MAX_INSTRUCTIONS), shape, color, b.mode === 'teammate' ? 'teammate' : 'personal', effort, b.isPrimary ? 1 : 0, now(), now());
   hub.emit(userId, { type: 'roster' });
   return getBot(id)!;
 }
@@ -134,6 +136,39 @@ api.get('/bots', (c) => c.json({ bots: listBots(c.get('user').id), live: allLive
 api.post('/bots', async (c) => {
   const body = await c.req.json();
   return c.json({ bot: createBot(c.get('user').id, body) });
+});
+
+api.post('/bots/import', async (c) => {
+  const userId = c.get('user').id;
+  let filename: string | undefined;
+  let content = '';
+  let allowDuplicate = false;
+  if ((c.req.header('content-type') ?? '').includes('multipart/form-data')) {
+    const body = await c.req.parseBody();
+    const file = body.file;
+    if (!(file instanceof File)) return c.json({ error: 'Attach the agent file as the "file" field.' }, 400);
+    filename = file.name;
+    content = await file.text();
+    allowDuplicate = body.allowDuplicate === 'true';
+  } else {
+    const body = await c.req.json().catch(() => null) as { filename?: string; content?: string; allowDuplicate?: boolean } | null;
+    if (!body) return c.json({ error: 'Send JSON with "content" (the file text).' }, 400);
+    filename = body.filename;
+    content = body.content ?? '';
+    allowDuplicate = body.allowDuplicate === true;
+  }
+  try {
+    const { draft, warnings } = parseAgentFile(filename, content);
+    if (!allowDuplicate) {
+      const dup = db.prepare('SELECT 1 FROM bots WHERE user_id=? AND lower(name)=lower(?)').get(userId, draft.name);
+      if (dup) return c.json({ error: `A Bot named "${draft.name}" already exists`, code: 'duplicate_name' }, 409);
+    }
+    const bot = createBot(userId, draft);
+    return c.json({ bot, warnings }, 201);
+  } catch (e) {
+    if (e instanceof AgentImportError) return c.json({ error: 'The agent file has problems', errors: e.errors }, e.status);
+    throw e;
+  }
 });
 
 api.patch('/bots/:id', async (c) => {

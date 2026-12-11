@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { AvatarColor, AvatarShape, Bot } from '@shared/types';
 import { BotAvatar, PICKER_SHAPES } from '../../avatar/BotAvatar';
-import { api } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
 import { COLOR_ORDER, palette } from '../../lib/colors';
 import { useStore } from '../../store';
 import { Icon } from '../Icon';
@@ -18,8 +18,31 @@ export function CreateBotModal() {
   const [mode, setMode] = useState<Bot['mode']>('personal');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<string[]>([]);
+  const [duplicate, setDuplicate] = useState<{ filename?: string; content: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const close = useCallback(() => setModal(null), [setModal]);
   const canCreate = name.trim().length > 0 && !busy;
+
+  const importAgent = async (file: File, allowDuplicate = false) => {
+    setBusy(true); setError(null); setWarnings([]); setDuplicate(null);
+    try {
+      const { bot, warnings: w } = await api.importAgent({ filename: file.name, content: await file.text(), allowDuplicate });
+      const st = useStore.getState();
+      st.set({ bots: st.bots.some((b) => b.id === bot.id) ? st.bots : [...st.bots, bot] });
+      st.selectBot(bot.id);
+      if (w.length) { setWarnings(w); setBusy(false); return; }
+      close();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        setDuplicate({ filename: file.name, content: await file.text() });
+        setError(e.message);
+      } else {
+        setError((e as Error).message);
+      }
+      setBusy(false);
+    }
+  };
 
   const create = async () => {
     if (!canCreate) return;
@@ -87,9 +110,29 @@ export function CreateBotModal() {
             </button>
           </div>
           {error && <div className="card__error">{error}</div>}
+          {duplicate && (
+            <button type="button" className="link-btn link-btn--small" disabled={busy} onClick={async () => {
+              const f = new File([duplicate.content], duplicate.filename ?? 'agent.json');
+              await importAgent(f, true);
+            }}>Import anyway</button>
+          )}
+          {warnings.length > 0 && (
+            <div className="card__note">
+              {warnings.map((w, i) => <div key={i}>{w}</div>)}
+              <button type="button" className="link-btn link-btn--small" onClick={close}>Done</button>
+            </div>
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".json,.md,.markdown,application/json,text/markdown"
+            style={{ display: 'none' }}
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) importAgent(f); e.target.value = ''; }}
+          />
         </div>
         <div className="modal__footer">
           <button type="button" className="link-btn link-btn--small" style={{ marginRight: 'auto' }} onClick={() => setModal('group')}>New group chat instead</button>
+          <button type="button" className="link-btn link-btn--small" disabled={busy} onClick={() => fileRef.current?.click()}>Import agent…</button>
           <button type="button" className="btn btn--secondary btn--sm" onClick={close}>Cancel</button>
           <button type="submit" className="btn btn--primary btn--sm" disabled={!canCreate}>{busy ? 'Creating…' : 'Create'}</button>
         </div>
