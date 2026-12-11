@@ -2,6 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { env } from './env.js';
 
 /**
  * Minimal MCP (Model Context Protocol) client over stdio, with no extra dependency.
@@ -27,7 +28,7 @@ interface McpTool {
   inputSchema?: Record<string, unknown>;
 }
 
-const CONFIG_PATH = process.env.MCP_CONFIG ?? join(dirname(fileURLToPath(import.meta.url)), '../../data/mcp.json');
+const CONFIG_PATH = process.env.MCP_CONFIG ?? join(env.dataDir, 'mcp.json');
 const REQUEST_TIMEOUT = 60_000;
 
 function loadConfig(): Record<string, ServerCfg> {

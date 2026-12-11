@@ -2,6 +2,7 @@ import { basename, join } from 'node:path';
 import { createReadStream } from 'node:fs';
 import { Hono } from 'hono';
 import { db, now } from './db.js';
+import { env } from './env.js';
 import './db-config.js';
 import { newId } from './lib/ids.js';
 import { hub } from './lib/hub.js';
@@ -132,7 +133,7 @@ configApi.post('/bots/:id/compact', async (c) => {
 
 // ---------- library: files under /root/grokbot/files/<botId> on the bot's computer ----------
 
-const LIB_ROOT = process.env.GROKBOT_FILES_DIR ?? '/root/grokbot/files';
+const LIB_ROOT = process.env.GROKBOT_FILES_DIR ?? `${env.dataDir}/files`;
 
 function safeRel(p: string | undefined): string | null {
   const rel = (p ?? '').replace(/^\/+|\/+$/g, '');

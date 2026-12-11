@@ -50,11 +50,11 @@ app.get('/p/:id', (c) => {
 // Serve the built web app in production.
 const webDist = path.resolve(new URL('.', import.meta.url).pathname, '../../web/dist');
 if (fs.existsSync(webDist)) {
-  app.use('/*', serveStatic({ root: path.relative(process.cwd(), webDist) }));
+  app.use('/*', serveStatic({ root: webDist }));
   app.get('*', (c) => c.html(fs.readFileSync(path.join(webDist, 'index.html'), 'utf8')));
 }
 
-const server = serve({ fetch: app.fetch, port: env.port }, (info) => console.log(`[grokbot] server on http://localhost:${info.port} (model ${env.llmModel})`));
+const server = serve({ fetch: app.fetch, port: env.port, hostname: env.host }, (info) => console.log(`[grokbot] server on http://localhost:${info.port} (model ${env.llmModel})`));
 attachVncRelay(server as unknown as Server);
 // GROKBOT_NO_SCHEDULER=1 for extra dev/test servers sharing a database copy, so routines and triggers don't fire twice.
 if (process.env.GROKBOT_NO_SCHEDULER !== '1') {
@@ -64,3 +64,15 @@ initProactive(enqueue);
 } else console.log('[grokbot] scheduler disabled (GROKBOT_NO_SCHEDULER=1)');
 startIdleWatcher();
 startMemoryConsolidation();
+
+// Stop the HTTP server and every detached desktop process it started.
+for (const sig of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(sig, async () => {
+    try {
+      const { shutdownAll } = await import('./local.js');
+      await shutdownAll();
+    } catch { /* local runtime not in use */ }
+    server.close();
+    process.exit(0);
+  });
+}

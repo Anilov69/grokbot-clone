@@ -142,7 +142,7 @@ export const TOOLS: ToolDef[] = [
       const url = String(a.url).replace(/'/g, '%27');
       await onScreen(ctx, (c, s) => {
         const display = s === 'default' ? ':99' : `:${s.replace('screen-', '')}`;
-        const profile = `${process.env.GROKBOT_PROFILES_DIR ?? '/root/grokbot/profiles'}/${ctx.botId}`;
+        const profile = `${process.env.GROKBOT_PROFILES_DIR ?? `${env.dataDir}/profiles`}/${ctx.botId}`;
         // Reuse the bot's running Chrome if present (opens a new tab), else start one detached.
         return orgo.bash(
           c,

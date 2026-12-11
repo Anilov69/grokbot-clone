@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { env } from './env.js';
 
 /**
  * Free local computer runtime.
@@ -16,7 +17,7 @@ import { fileURLToPath } from 'node:url';
  * See docs/local-runtime.md. State lives in data/local/<id>/.
  */
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../data/local');
+const ROOT = join(env.dataDir, 'local');
 const WIDTH = 1280;
 const HEIGHT = 800;
 
@@ -418,3 +419,10 @@ export const localRuntime = {
     return { file: { id: name, url: `/api/local-files/${encodeURIComponent(id)}/${encodeURIComponent(name)}`, filename: name } };
   },
 };
+
+/** Stop every tracked desktop; the server calls this on SIGTERM/SIGINT. */
+export async function shutdownAll(): Promise<void> {
+  for (const id of [...cache.keys()]) {
+    try { await stopDesktop(id); } catch { /* best effort */ }
+  }
+}

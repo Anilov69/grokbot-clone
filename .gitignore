@@ -15,3 +15,7 @@ docs/INTERNAL-*.md
 docs/SPEC.md
 web/screenshots/
 tests/out/
+
+desktop/dist-electron/
+desktop/release/
+desktop/staging/

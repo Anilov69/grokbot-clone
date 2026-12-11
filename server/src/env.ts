@@ -35,7 +35,13 @@ if (!process.env.XAI_API_KEY && !isXaiHost(llmBaseUrl)) {
   );
 }
 
+/** Root for runtime data (db, library, profiles, MCP config, local desktop state). */
+const dataDir = (process.env.GROKBOT_DATA_DIR ?? new URL('../../data', import.meta.url).pathname).replace(/\/+$/, '');
+
 export const env = {
+  dataDir,
+  /** Bind address; 0.0.0.0 by default so phones on the LAN can connect. */
+  host: process.env.HOST ?? '0.0.0.0',
   port: Number(process.env.PORT ?? 8787),
   appUrl: process.env.APP_URL ?? 'http://localhost:5173',
   /** Public URL of this server, used for OAuth callbacks. */
@@ -73,5 +79,5 @@ export const env = {
   orgoResolution: process.env.ORGO_RESOLUTION ?? '1280x800x24',
   sessionSecret: req('SESSION_SECRET'),
   devLogin: process.env.DEV_LOGIN === '1',
-  dbPath: process.env.DB_PATH ?? new URL('../../data/grokbot.db', import.meta.url).pathname,
+  dbPath: process.env.DB_PATH ?? `${dataDir}/grokbot.db`,
 };
