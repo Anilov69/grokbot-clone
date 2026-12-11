@@ -14,6 +14,21 @@ import type { ActivityKind } from '../types.js';
 import { Cron } from 'croner';
 import { env } from '../env.js';
 
+const MAX_HOPS = 4;
+
+/** Shared limit for bot-to-bot messaging, so no tool can bypass another's check. */
+function hopLimit(ctx: ToolCtx): string | null {
+  return ctx.depth >= MAX_HOPS
+    ? 'Hop limit reached: this chain of bot-to-bot messages is too long. Finish by telling the user what you have.'
+    : null;
+}
+
+function userTimezone(userId: string): string {
+  const row = db.prepare('SELECT timezone FROM users WHERE id=?').get(userId) as any;
+  return row?.timezone || 'UTC';
+}
+
+
 export interface ToolCtx {
   userId: string;
   botId: string;
@@ -247,7 +262,7 @@ export const TOOLS: ToolDef[] = [
     activity: 'working',
     label: 'Setting up a routine',
     impl: async (a, ctx) => {
-      try { new Cron(a.schedule, { paused: true, timezone: a.timezone || 'UTC' }); } catch (e: any) { return { output: `Invalid schedule: ${e.message}` }; }
+      try { new Cron(a.schedule, { paused: true, timezone: a.timezone || userTimezone(ctx.userId) }); } catch (e: any) { return { output: `Invalid schedule: ${e.message}` }; }
       const id = newId('rt');
       db.prepare('INSERT INTO routines(id,bot_id,name,prompt,schedule,timezone,enabled,created_at) VALUES (?,?,?,?,?,?,1,?)').run(id, ctx.botId, a.name, a.prompt, a.schedule, a.timezone || 'UTC', now());
       const r = toRoutine(db.prepare('SELECT * FROM routines WHERE id=?').get(id));
@@ -384,7 +399,8 @@ export const TOOLS: ToolDef[] = [
       if (!target) return { output: `No bot named "${a.bot_name}". Team: ${(db.prepare('SELECT name FROM bots WHERE user_id=?').all(ctx.userId) as any[]).map((b) => b.name).join(', ')}` };
       if (target.id === ctx.botId) return { output: 'That is you.' };
       if (target.kind === 'room') return { output: `"${target.name}" is a group chat; use post_to_group instead.` };
-      if (ctx.depth >= 3) return { output: 'Too many hops between bots; answer the user directly instead.' };
+      const stop = hopLimit(ctx);
+      if (stop) return { output: stop };
       ctx.enqueueBotMessage(ctx.botId, target.id, String(a.message), ctx.depth + 1);
       return { output: `Sent to ${target.name}. Their reply will come back to you as a message.`, summary: `Messaged ${target.name}` };
     },
@@ -423,6 +439,8 @@ export const TOOLS: ToolDef[] = [
     impl: async (a, ctx) => {
       const sub = db.prepare('SELECT id FROM bots WHERE id=? AND parent_bot_id=?').get(a.subagent_id, ctx.botId) as any;
       if (!sub) return { output: 'No such subagent.' };
+      const stop = hopLimit(ctx);
+      if (stop) return { output: stop };
       ctx.enqueueBotMessage(ctx.botId, sub.id, String(a.message), ctx.depth + 1);
       return { output: 'Sent.' };
     },

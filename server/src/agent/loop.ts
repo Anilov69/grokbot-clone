@@ -36,16 +36,80 @@ const KEEP_IMAGES = 3;
 
 const queues = new Map<string, Promise<void>>();
 const aborts = new Map<string, AbortController>();
+/** Bumped by Stop / fresh conversation; queued turns from an older epoch are dropped. */
+const epochs = new Map<string, number>();
+/** Routine ids queued or running, so a slow routine never stacks duplicate turns. */
+const activeRoutines = new Set<string>();
+const MAX_PENDING_TURNS = 20;
 
-export function enqueue(botId: string, trigger: Trigger) {
+function persistTrigger(botId: string, trigger: Trigger): string {
+  const id = newId('tq');
+  const depth = trigger.type === 'bot' ? trigger.depth : 0;
+  db.prepare('INSERT INTO turn_queue(id,bot_id,kind,payload,depth,created_at) VALUES (?,?,?,?,?,?)')
+    .run(id, botId, trigger.type, JSON.stringify(trigger), depth, now());
+  return id;
+}
+
+const pendingCount = (botId: string) =>
+  (db.prepare('SELECT count(*) AS n FROM turn_queue WHERE bot_id=?').get(botId) as any).n as number;
+
+export function enqueue(botId: string, trigger: Trigger): Promise<void> {
+  if (trigger.type === 'routine') {
+    if (activeRoutines.has(trigger.routineId)) return Promise.resolve();
+    activeRoutines.add(trigger.routineId);
+  }
+  if (trigger.type !== 'user' && pendingCount(botId) >= MAX_PENDING_TURNS) {
+    console.warn('[agent] queue full, dropping', trigger.type, botId);
+    if (trigger.type === 'routine') activeRoutines.delete(trigger.routineId);
+    return Promise.resolve();
+  }
+  const rowId = persistTrigger(botId, trigger);
+  const epoch = epochs.get(botId) ?? 0;
   const prev = queues.get(botId) ?? Promise.resolve();
-  const next = prev.then(() => runTurn(botId, trigger)).catch((e) => console.error('[agent] turn failed', botId, e));
+  const next = prev.then(async () => {
+    const cancelled = (epochs.get(botId) ?? 0) !== epoch;
+    db.prepare('DELETE FROM turn_queue WHERE id=?').run(rowId);
+    try { if (!cancelled) await runTurn(botId, trigger); }
+    finally { if (trigger.type === 'routine') activeRoutines.delete(trigger.routineId); }
+  }).catch((e) => console.error('[agent] turn failed', botId, e));
   queues.set(botId, next);
   next.finally(() => { if (queues.get(botId) === next) queues.delete(botId); });
+  return next;
 }
 
 export function interrupt(botId: string) {
   aborts.get(botId)?.abort();
+}
+
+/** Stop / fresh: abort the running turn and drop everything still queued for this bot. */
+export function cancelQueued(botId: string) {
+  epochs.set(botId, (epochs.get(botId) ?? 0) + 1);
+  for (const r of db.prepare('SELECT payload FROM turn_queue WHERE bot_id=?').all(botId) as any[]) {
+    try { const t = JSON.parse(r.payload); if (t.type === 'routine') activeRoutines.delete(t.routineId); } catch { /* ignore */ }
+  }
+  db.prepare('DELETE FROM turn_queue WHERE bot_id=?').run(botId);
+  aborts.get(botId)?.abort();
+}
+
+/** Re-enqueue turns that were still waiting when the server stopped. */
+export function drainQueue() {
+  const rows = db.prepare('SELECT * FROM turn_queue ORDER BY created_at, rowid').all() as any[];
+  if (!rows.length) return;
+  console.log(`[agent] recovering ${rows.length} queued turns`);
+  db.prepare('DELETE FROM turn_queue').run();
+  for (const r of rows) {
+    try { enqueue(r.bot_id, JSON.parse(r.payload) as Trigger); } catch (e) { console.warn('[agent] bad queued turn', r.id, e); }
+  }
+}
+
+/** Resume turns paused on an approval that was already answered before a restart. */
+export function recoverPending() {
+  for (const r of db.prepare('SELECT bot_id, state FROM pending_turns').all() as any[]) {
+    let st: PendingState;
+    try { st = JSON.parse(r.state); } catch { continue; }
+    const ap = st.approvalId ? (db.prepare('SELECT status FROM approvals WHERE id=?').get(st.approvalId) as any) : null;
+    if (ap && ap.status !== 'pending') enqueue(r.bot_id, { type: 'resume' });
+  }
 }
 
 /** Run a job in the bot's serial queue, after any running turn (e.g. a manual compaction). */
@@ -63,6 +127,7 @@ export const isBotBusy = (botId: string) => queues.has(botId);
 
 function enqueueBotMessage(fromBotId: string, toBotId: string, text: string, depth: number) {
   const from = getBotRow(fromBotId);
+  if (!from) { console.warn('[agent] dropped bot message from deleted bot', fromBotId); return; }
   appendRow(toBotId, 'message', { type: 'message', role: 'user', text, from: { kind: 'bot', id: fromBotId, name: from.name } });
   enqueue(toBotId, { type: 'bot', fromBotId, fromName: from.name, text, depth });
 }
@@ -121,18 +186,26 @@ async function runTurnInner(botId: string, trigger: Trigger) {
 
   try {
     // A new user message supersedes any pending approval: deny it.
+    // A pending approval that was already answered (e.g. just before a restart) is resumed;
+    // an unanswered one is superseded by the new message.
     const pendingRow = db.prepare('SELECT state FROM pending_turns WHERE bot_id=?').get(botId) as any;
-    if (pendingRow && trigger.type !== 'resume') {
-      const st = JSON.parse(pendingRow.state) as PendingState;
-      await finishPending(ctx, st, 'denied-by-new-message');
+    const pendingState: PendingState | null = pendingRow ? (JSON.parse(pendingRow.state) as PendingState) : null;
+    let resume = trigger.type === 'resume';
+    if (pendingState && !resume && pendingState.approvalId) {
+      const ap = db.prepare('SELECT status FROM approvals WHERE id=?').get(pendingState.approvalId) as any;
+      if (ap && ap.status !== 'pending') resume = true;
     }
-    if (trigger.type === 'resume') {
-      if (!pendingRow) return;
-      const st = JSON.parse(pendingRow.state) as PendingState;
-      depth = st.depth;
-      const paused = await processCalls(ctx, st);
+    if (!pendingState) {
+      if (trigger.type === 'resume') return;
+    } else if (resume) {
+      depth = pendingState.depth;
+      ctx.depth = depth;
+      const paused = await processCalls(ctx, pendingState);
       if (paused) return;
     } else {
+      await finishPending(ctx, pendingState, 'denied-by-new-message');
+    }
+    if (trigger.type !== 'resume') {
       const item = triggerItem(trigger);
       if (item) appendHistory(botId, [item]);
     }

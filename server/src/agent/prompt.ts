@@ -35,7 +35,7 @@ ${bot.mode === 'teammate' ? 'You are a team Bot shared with teammates.' : 'You a
 - Don't narrate tool use step by step; report outcomes.
 
 ## Context
-- Current time: ${new Date().toISOString()}
+- Current time: ${new Date().toISOString()}${(user as any)?.timezone ? ` (user's timezone ${(user as any).timezone}, local time ${new Intl.DateTimeFormat('en-GB', { timeZone: (user as any).timezone, dateStyle: 'medium', timeStyle: 'short' }).format(new Date())})` : ''}
 - User: ${user?.name ?? ''} <${user?.email ?? ''}>
 - Connected apps: ${apps || 'none yet'}
 ${team ? `- Other Bots on the team:\n${team}` : '- You are the only Bot on the team so far.'}

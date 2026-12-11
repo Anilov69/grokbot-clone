@@ -173,5 +173,21 @@ function addColumn(table: string, col: string, ddl: string) {
 addColumn('bots', 'voice', "TEXT NOT NULL DEFAULT 'luna'");
 addColumn('bots', 'voice_speed', 'REAL NOT NULL DEFAULT 1');
 addColumn('bots', 'voice_language', "TEXT NOT NULL DEFAULT 'auto'");
+addColumn('routines', 'last_completed_at', 'INTEGER');
+addColumn('routines', 'last_error', 'TEXT');
+addColumn('users', 'timezone', 'TEXT');
+
+// Turns waiting for a bot, persisted so a restart does not lose them.
+db.exec(`
+CREATE TABLE IF NOT EXISTS turn_queue (
+  id TEXT PRIMARY KEY,
+  bot_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  depth INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS turn_queue_bot ON turn_queue(bot_id, created_at);
+`);
 
 export const now = () => Date.now();

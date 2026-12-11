@@ -17,7 +17,7 @@ export function getComposio() {
   return client;
 }
 
-const REST = 'https://backend.getComposio().dev/api/v3.1';
+const REST = 'https://backend.composio.dev/api/v3.1';
 async function rest<T = any>(path: string): Promise<T> {
   const res = await fetch(`${REST}${path}`, { headers: { 'x-api-key': env.composioKey } });
   if (!res.ok) throw new Error(`Composio ${path}: ${res.status} ${await res.text()}`);

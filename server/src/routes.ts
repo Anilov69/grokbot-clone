@@ -7,7 +7,7 @@ import { AgentImportError, EFFORTS, MAX_INSTRUCTIONS, parseAgentFile } from './l
 import { hub } from './lib/hub.js';
 import { createSession, destroySession, requireUser, userFromCookieHeader, type AuthVars } from './lib/auth.js';
 import { allLive, appendRow, clearConversation, emitBot, getBot, getBotRow, getRow, listBots, listRoutines, listRows, listTasks, toRoutine, updateRow } from './store.js';
-import { enqueue, interrupt, resolveApproval } from './agent/loop.js';
+import { cancelQueued, enqueue, resolveApproval } from './agent/loop.js';
 import { computerState, ensureComputer, refreshComputer, suspendComputer } from './computer.js';
 import { orgo } from './orgo.js';
 import { catalog, composioEnabled, connectedToolkits, deleteConnection, disconnect, googleProfile, startConnect, startGoogleLogin, toolkitInfo } from './composio.js';
@@ -54,10 +54,21 @@ function findOrCreateUser(email: string, name?: string, preferId?: string) {
 
 api.get('/auth/me', (c) => {
   const user = userFromCookieHeader(c.req.header('cookie'));
-  return c.json({ user, devLogin: env.devLogin });
+  return c.json({ user, devLogin: env.devLogin, googleLogin: composioEnabled });
+});
+
+api.post('/auth/timezone', async (c) => {
+  const user = userFromCookieHeader(c.req.header('cookie'));
+  if (!user) return c.json({ error: 'unauthorized' }, 401);
+  const { timezone } = await c.req.json().catch(() => ({} as any));
+  if (typeof timezone !== 'string' || !timezone || timezone.length > 64) return c.json({ error: 'bad timezone' }, 400);
+  try { new Intl.DateTimeFormat('en-US', { timeZone: timezone }); } catch { return c.json({ error: 'unknown timezone' }, 400); }
+  db.prepare('UPDATE users SET timezone=? WHERE id=?').run(timezone, user.id);
+  return c.json({ ok: true, timezone });
 });
 
 api.get('/auth/google/start', async (c) => {
+  if (!composioEnabled) return c.redirect(`${env.appUrl}/?login=unavailable`);
   const attemptId = newId('login');
   const provisional = newId('usr');
   const cb = `${env.serverUrl}/api/auth/google/callback?attempt=${attemptId}`;
@@ -235,14 +246,14 @@ api.post('/bots/:id/messages', async (c) => {
 api.post('/bots/:id/interrupt', (c) => {
   const b = ownBot(c.get('user').id, c.req.param('id'));
   if (!b) return c.json({ error: 'not found' }, 404);
-  interrupt(b.id);
+  cancelQueued(b.id);
   return c.json({ ok: true });
 });
 
 api.post('/bots/:id/fresh', (c) => {
   const b = ownBot(c.get('user').id, c.req.param('id'));
   if (!b) return c.json({ error: 'not found' }, 404);
-  interrupt(b.id);
+  cancelQueued(b.id);
   clearConversation(b.id);
   emitBot(b.id);
   return c.json({ ok: true });
@@ -296,10 +307,11 @@ api.patch('/routines/:id', async (c) => {
 });
 
 api.post('/routines/:id/run', (c) => {
-  const r = db.prepare('SELECT r.* FROM routines r JOIN bots b ON b.id=r.bot_id WHERE r.id=? AND b.user_id=?').get(c.req.param('id'), c.get('user').id) as any;
-  if (!r) return c.json({ error: 'not found' }, 404);
-  runRoutine(r.id);
-  return c.json({ ok: true });
+  const user = c.get('user');
+  const r = db.prepare('SELECT * FROM routines WHERE id=?').get(c.req.param('id')) as any;
+  if (!r || !ownBot(user.id, r.bot_id)) return c.json({ error: 'not found' }, 404);
+  const started = runRoutine(r.id, { force: true });
+  return started ? c.json({ ok: true }) : c.json({ ok: false, error: 'Routine is already running' }, 409);
 });
 
 api.delete('/routines/:id', async (c) => {

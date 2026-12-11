@@ -8,14 +8,14 @@ import { env } from './env.js';
 import { api } from './routes.js';
 import { db } from './db.js';
 import { attachVncRelay } from './vnc.js';
-import { initRoutines } from './routines.js';
+import {initRoutines, setRoutineEnqueue } from './routines.js';
 import { initTriggers } from './triggers.js';
 import { initProactive } from './proactive.js';
 import { initSubagents } from './agent/subagents.js';
 import { initRooms } from './agent/rooms.js';
 import { checkinsApi } from './routes-proactive.js';
 import { roomsApi } from './routes-rooms.js';
-import { enqueue } from './agent/loop.js';
+import {enqueue, drainQueue, recoverPending } from './agent/loop.js';
 import { desSelfTest } from './lib/des.js';
 import { configApi } from './routes-config.js';
 import { providerApi } from './routes-provider.js';
@@ -57,11 +57,15 @@ if (fs.existsSync(webDist)) {
 const server = serve({ fetch: app.fetch, port: env.port, hostname: env.host }, (info) => console.log(`[grokbot] server on http://localhost:${info.port} (model ${env.llmModel})`));
 attachVncRelay(server as unknown as Server);
 // GROKBOT_NO_SCHEDULER=1 for extra dev/test servers sharing a database copy, so routines and triggers don't fire twice.
+setRoutineEnqueue(enqueue);
 if (process.env.GROKBOT_NO_SCHEDULER !== '1') {
   initRoutines(enqueue);
   void initTriggers(enqueue);
 initProactive(enqueue);
 } else console.log('[grokbot] scheduler disabled (GROKBOT_NO_SCHEDULER=1)');
+// Turns and approvals that were waiting when the server stopped.
+drainQueue();
+recoverPending();
 startIdleWatcher();
 startMemoryConsolidation();
 
