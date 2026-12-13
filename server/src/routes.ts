@@ -410,6 +410,7 @@ api.get('/apps', async (c) => {
 });
 
 api.post('/apps/:slug/connect', async (c) => {
+  if (!composioEnabled) return c.json({ error: 'App connections are not set up on this server (COMPOSIO_API_KEY is not set).' }, 400);
   const user = c.get('user');
   const slug = c.req.param('slug');
   const { botId, seq } = await c.req.json<{ botId?: string; seq?: number }>().catch(() => ({} as any));

@@ -61,7 +61,7 @@ export function shortDate(ts: number): string {
   return d.toLocaleDateString('en-US', opts);
 }
 
-/** "Next today 8:00 AM", shown in the routine's own time zone so it matches its schedule text. */
+/** "Next today 8:00 AM (Africa/Kampala)", shown in the routine's own time zone so it matches its schedule text. */
 export function nextRunLabel(ts: number | null, timeZone?: string): string {
   if (!ts) return '';
   let tz = timeZone || undefined;
@@ -70,7 +70,10 @@ export function nextRunLabel(ts: number | null, timeZone?: string): string {
   const day = new Date(ts).toLocaleDateString('en-US', { weekday: 'short', timeZone: tz });
   const time = new Date(ts).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz });
   const rel = dayKey(ts) === dayKey(Date.now()) ? 'today' : dayKey(ts) === dayKey(Date.now() + 86_400_000) ? 'tomorrow' : day;
-  return `Next ${rel} ${time}`;
+  // Name the zone whenever it is not the viewer's, so "8:00 AM" is never mistaken for local time.
+  const local = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = tz && tz !== local ? ` (${tz.replace(/_/g, ' ')})` : '';
+  return `Next ${rel} ${time}${zone}`;
 }
 
 export function formatBytes(n: number): string {

@@ -1,6 +1,8 @@
 import { db, now } from '../db.js';
 import { newId } from '../lib/ids.js';
-import { getLive } from '../store.js';
+import { getLive, listRoutines } from '../store.js';
+import { unscheduleRoutine } from '../routines.js';
+import { cancelQueued } from './loop.js';
 
 /**
  * Subagents (Grok Bot: CheckSubagent / MessageSubagent / StopSubagent, `sand-subagent-*`).
@@ -51,6 +53,8 @@ export function listSubagents(parentId: string) {
 export function deleteSubagent(parentId: string, subId: string) {
   const s = db.prepare('SELECT user_id FROM bots WHERE id=? AND parent_bot_id=?').get(subId, parentId) as any;
   if (!s) return false;
+  for (const r of listRoutines(subId)) unscheduleRoutine(r.id);
+  cancelQueued(subId);
   db.prepare('DELETE FROM screens WHERE bot_id=?').run(subId);
   db.prepare('DELETE FROM bots WHERE id=?').run(subId);
   return true;
