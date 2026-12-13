@@ -9,7 +9,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:llm": "tsx src/llm-chat.test.ts && tsx src/llm.test.ts && LLM_API=auto tsx src/llm.test.ts",
     "test:provider": "DB_PATH=/tmp/grokbot-provider-test.db SESSION_SECRET=test COMPOSIO_API_KEY=x ORGO_API_KEY=y tsx src/provider.test.ts",
-    "test:auth": "DB_PATH=/tmp/grokbot-auth-test.db SESSION_SECRET=test COMPOSIO_API_KEY=x ORGO_API_KEY=y tsx src/auth.test.ts"
+    "test:auth": "DB_PATH=/tmp/grokbot-auth-test.db SESSION_SECRET=test COMPOSIO_API_KEY=x ORGO_API_KEY=y tsx src/auth.test.ts",
+    "test:messaging": "DB_PATH=/tmp/grokbot-messaging-test.db SESSION_SECRET=test-secret-0123456789abcdef0123456789abcdef COMPOSIO_API_KEY=dummy ORGO_API_KEY=dummy tsx src/messaging.test.ts"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.12",

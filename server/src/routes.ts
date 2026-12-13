@@ -534,6 +534,7 @@ api.delete('/pages/:id', (c) => {
 api.post('/messaging/telegram/code', (c) => c.json({ code: createTelegramCode(c.get('user').id), hint: 'Send /start <code> to your Telegram bot.' }));
 
 api.post('/messaging/slack/code', (c) => c.json({ code: createTelegramCode(c.get('user').id, 'slack'), hint: 'Send /start <code> in Slack.' }));
+api.post('/messaging/discord/code', (c) => c.json({ code: createTelegramCode(c.get('user').id, 'discord'), hint: 'Send /start <code> in your Discord channel.' }));
 
 // Public Slack Events API endpoint (authenticated by Slack's request signature, not a cookie).
 api.post('/slack/events', async (c) => {

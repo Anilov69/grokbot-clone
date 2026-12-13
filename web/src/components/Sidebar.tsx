@@ -1,4 +1,5 @@
-import { memo, useCallback, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useConfigUI } from '../configStore';
 import { TasksIsland } from './config/TasksView';
 import type { Bot } from '@shared/types';
@@ -53,32 +54,49 @@ export function Sidebar() {
   const inTasks = useConfigUI((s) => s.view === 'tasks');
   const selectedBotId = inTasks ? null : storeSelectedBotId; // nothing highlighted while the Tasks view is open
   const user = useStore((s) => s.user);
-  const collapsed = useStore((s) => s.sidebarCollapsed);
+  const storeCollapsed = useStore((s) => s.sidebarCollapsed);
+  const [isPhone, setIsPhone] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // On phones the sidebar is an off-canvas drawer and always renders expanded.
+  const collapsed = isPhone ? false : storeCollapsed;
   const set = useStore((s) => s.set);
   const storeSelectBot = useStore((s) => s.selectBot);
   // Picking a bot (even the one already selected) leaves the Tasks view.
-  const selectBot = useCallback((id: string) => { useConfigUI.getState().setView('chat'); storeSelectBot(id); }, [storeSelectBot]);
+  const selectBot = useCallback((id: string) => { useConfigUI.getState().setView('chat'); storeSelectBot(id); setMobileNavOpen(false); }, [storeSelectBot]);
   const setModal = useStore((s) => s.setModal);
   const [accountMenu, setAccountMenu] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 768px)');
+    const onChange = () => { setIsPhone(mq.matches); if (!mq.matches) setMobileNavOpen(false); };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileNavOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileNavOpen]);
+
   const logout = async () => { await api.logout().catch(() => {}); location.reload(); };
 
   const primary = bots.find((b) => b.isPrimary);
   const others = bots.filter((b) => !b.isPrimary).sort((a, b) => b.lastActivityAt - a.lastActivityAt);
 
   return (
-    <aside className={`sidebar${collapsed ? ' is-collapsed' : ''}`}>
+    <aside id="bot-sidebar" className={`sidebar${collapsed ? ' is-collapsed' : ''}${mobileNavOpen ? ' is-mobile-open' : ''}`}>
       <div className="sidebar__titlebar">
         <TrafficLights />
         <div className="sidebar__controls">
-          <button type="button" className="icon-btn icon-btn--plain" onClick={() => set({ sidebarCollapsed: !collapsed })} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title="Toggle sidebar (⌘B)">
+          <button type="button" className="icon-btn icon-btn--plain" onClick={() => { if (isPhone) setMobileNavOpen(false); else set({ sidebarCollapsed: !storeCollapsed }); }} aria-label={isPhone ? 'Close menu' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title="Toggle sidebar (⌘B)">
             <Icon name="sidebar" opacity={0.66} />
           </button>
           {!collapsed && (
             <>
-              <button type="button" className="icon-btn" onClick={() => setModal('search')} aria-label="Search" title="Search (⌘K)">
+              <button type="button" className="icon-btn" onClick={() => { setMobileNavOpen(false); setModal('search'); }} aria-label="Search" title="Search (⌘K)">
                 <Icon name="search" opacity={0.66} />
               </button>
-              <button type="button" className="icon-btn" onClick={() => setModal('create')} aria-label="New Bot" title="New Bot">
+              <button type="button" className="icon-btn" onClick={() => { setMobileNavOpen(false); setModal('create'); }} aria-label="New Bot" title="New Bot">
                 <Icon name="plus" opacity={0.66} />
               </button>
             </>
@@ -110,7 +128,7 @@ export function Sidebar() {
             ),
           )}
           {!collapsed && others.length === 0 && (
-            <button type="button" className="bot-list__empty" onClick={() => setModal('create')}>
+            <button type="button" className="bot-list__empty" onClick={() => { setMobileNavOpen(false); setModal('create'); }}>
               <span className="bot-list__empty-plus"><Icon name="plus" size={14} opacity={0.66} /></span>
               <span>
                 <span className="bot-row__name">Create a Bot</span>
@@ -134,8 +152,8 @@ export function Sidebar() {
                 placement="above"
                 onClose={() => setAccountMenu(false)}
                 items={[
-                  { label: 'Settings', hint: '⌘,', onSelect: () => useConfigUI.getState().openAppSettings() },
-                  { label: 'Connect apps', onSelect: () => setModal('apps') },
+                  { label: 'Settings', hint: '⌘,', onSelect: () => { setMobileNavOpen(false); useConfigUI.getState().openAppSettings(); } },
+                  { label: 'Connect apps', onSelect: () => { setMobileNavOpen(false); setModal('apps'); } },
                   { label: 'Log out', danger: true, onSelect: logout },
                 ]}
               >
@@ -148,6 +166,15 @@ export function Sidebar() {
           <Icon name="apps" />
         </button>
       </div>
+      {isPhone && createPortal(
+        <>
+          <button type="button" className="mobile-nav-toggle" onClick={() => setMobileNavOpen(true)} aria-label="Open bot list" aria-expanded={mobileNavOpen} aria-controls="bot-sidebar">
+            <Icon name="menu" size={20} />
+          </button>
+          {mobileNavOpen && <div className="mobile-nav-scrim" onClick={() => setMobileNavOpen(false)} aria-hidden />}
+        </>,
+        document.body,
+      )}
     </aside>
   );
 }

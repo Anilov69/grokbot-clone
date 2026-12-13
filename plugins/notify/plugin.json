@@ -1,0 +1,7 @@
+{
+  "name": "notify",
+  "title": "Notify",
+  "description": "Sends a short message to a Slack or Discord webhook configured on the server.",
+  "version": "1.0.0",
+  "main": "index.js"
+}

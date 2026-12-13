@@ -1,0 +1,7 @@
+{
+  "name": "http",
+  "title": "HTTP",
+  "description": "Fetches a public HTTPS URL and returns its readable text or JSON.",
+  "version": "1.0.0",
+  "main": "index.js"
+}

@@ -58,3 +58,26 @@ export const tools = [
 export async function deactivate() {
   // Optional cleanup, called on rescan.
 }
+
+## Bundled plugins
+
+The repository ships a few ready-made plugins under `plugins/`. Each folder has
+its own `README.md` with the exact tool names and arguments.
+
+| Plugin | Tools | Environment |
+| --- | --- | --- |
+| `time` | `now_in_zone` | - |
+| `github` | `list_issues`, `list_releases`, `create_issue` | `GITHUB_TOKEN` (optional, needed for `create_issue`) |
+| `notify` | `send_message` | `SLACK_WEBHOOK_URL` and/or `DISCORD_WEBHOOK_URL` |
+| `http` | `fetch_url` | - |
+
+- `github` reads public repositories anonymously and raises the rate limit when
+  `GITHUB_TOKEN` is set. `create_issue` requires the token and asks for approval.
+- `notify` posts a short message to a Slack or Discord incoming webhook. The
+  webhook URL is a secret: it is read from the environment and never shown.
+- `http` GETs a public HTTPS URL and returns readable text or JSON, with HTTPS
+  only, a 2 MB response cap and a redirect limit.
+
+Tools appear to the model as `plugin__<plugin>__<tool>`, for example
+`plugin__github__list_releases`. Plugins can be enabled or disabled in
+Settings → Plugins.

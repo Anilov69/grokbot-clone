@@ -1,0 +1,35 @@
+# Run Grokbot with Docker:
+#
+#   cp .env.example .env        # then fill in SESSION_SECRET and LLM_API_KEY
+#   docker compose up -d --build
+#   open http://localhost:8787
+#
+# Settings are read from .env by the server itself (Node parses it, so the
+# inline comments in .env.example are fine). Data (database, library, browser
+# profiles) is kept in the grokbot_data volume so it survives rebuilds;
+# `docker compose down -v` deletes it.
+
+services:
+  grokbot:
+    build: .
+    container_name: grokbot
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8787}:8787"
+    environment:
+      # The port inside the container is fixed at 8787; PORT in .env only
+      # changes the port on your machine (the left side of the mapping above).
+      PORT: 8787
+      HOST: 0.0.0.0
+      # Where runtime data lives inside the container (mounted below).
+      GROKBOT_DATA_DIR: /app/data
+      # Address the browser uses. Change these to your public HTTPS URL when hosting.
+      APP_URL: http://localhost:${PORT:-8787}
+      SERVER_URL: http://localhost:${PORT:-8787}
+    volumes:
+      - ./.env:/app/.env:ro
+      - grokbot_data:/app/data
+    command: ["node", "--env-file=/app/.env", "server/dist/index.js"]
+
+volumes:
+  grokbot_data:

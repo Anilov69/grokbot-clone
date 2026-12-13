@@ -114,12 +114,20 @@ function ComputerCard({ bot }: { bot: Bot }) {
   );
 }
 
+// On phones the details panel is a full-screen overlay, so don't cover the chat on first load.
+let phoneDetailsChecked = false;
+
 export function DetailsPanel() {
   const bot = useSelectedBot();
   const routines = useStore((s) => (bot ? s.routines[bot.id] : undefined));
   const set = useStore((s) => s.set);
   const [tab, setTab] = useState<'activity' | 'tasks' | 'library'>('activity');
   const [hideSuggested, setHideSuggested] = useState(() => { try { return localStorage.getItem('grokbot.hideSuggested') === '1'; } catch { return false; } });
+  useEffect(() => {
+    if (phoneDetailsChecked) return;
+    phoneDetailsChecked = true;
+    if (window.matchMedia('(max-width: 768px)').matches) set({ detailsOpen: false });
+  }, [set]);
   if (!bot) return null;
 
   const addSlack = async () => {

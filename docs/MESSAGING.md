@@ -1,4 +1,4 @@
-# Telegram and Slack
+# Telegram, Slack and Discord
 
 Talk to your bot from a chat app. Incoming text becomes a normal user message;
 the bot's replies are forwarded back to the same chat.
@@ -39,6 +39,26 @@ No public webhook is needed: the server long-polls Telegram (works behind any fi
 
 Requests are authenticated with Slack's request signature (5-minute replay window),
 not a cookie.
+
+## Discord
+
+1. Create a bot at <https://discord.com/developers/applications> (**New Application**
+   → **Bot**), copy its token, and invite it to your server with the `bot` scope and
+   the **Send Messages** and **Read Message History** permissions.
+2. On the server, add the token and the channel it should work in (right-click a
+   channel → **Copy Channel ID**, with Developer Mode on), and restart:
+
+   ```bash
+   echo 'DISCORD_BOT_TOKEN=...' >> /opt/grokbot/.env
+   echo 'DISCORD_CHANNEL_ID=1234567890' >> /opt/grokbot/.env
+   systemctl restart grokbot
+   ```
+
+3. Pair the channel: call `POST /api/messaging/discord/code` while signed in, then
+   send `/start <CODE>` in that channel.
+
+Discord has no simple long-poll, so the server checks that one channel every few
+seconds over its REST API. Messages from bots (including your own) are ignored.
 
 ## Notes
 

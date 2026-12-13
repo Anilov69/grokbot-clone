@@ -1,0 +1,7 @@
+{
+  "name": "github",
+  "title": "GitHub",
+  "description": "Read issues and releases from public GitHub repositories and open issues when GITHUB_TOKEN is set.",
+  "version": "1.0.0",
+  "main": "index.js"
+}
