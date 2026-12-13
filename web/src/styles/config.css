@@ -212,6 +212,20 @@
   .app-settings__nav { width: 180px; }
 }
 
+/* ---------- plugins settings ---------- */
+.plugin-row { align-items: flex-start; }
+.plugin-row .cfg-row__title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; white-space: normal; }
+.plugin-row__desc { white-space: normal; }
+.plugin-row .toggle { flex-shrink: 0; margin-top: 3px; }
+.plugin-tools { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0; padding: 0; list-style: none; }
+.plugin-tool { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.plugin-tool__name { font-family: var(--font-mono-stack); font-size: 11px; line-height: 16px; color: var(--color-text-secondary); white-space: nowrap; }
+.plugin-tool__desc { flex: 1 1 160px; min-width: 0; font-size: 12px; line-height: 16px; color: var(--color-text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plugin-actions { display: flex; justify-content: flex-end; }
+@media (max-width: 520px) {
+  .plugin-tool__desc { flex-basis: 100%; white-space: normal; }
+}
+
 /* knob contrasts with the "on" track (matters for black bots in dark mode) */
 .toggle.is-on .toggle__knob { background: var(--bot-on-action, #FFFFFF); }
 

@@ -24,6 +24,9 @@ export interface AppsResponse { apps: Toolkit[]; connected: string[]; categories
 
 export interface RoomMember { id: string; name: string; label: string; avatarShape: string; avatarColor: string }
 
+export interface PluginTool { name: string; description: string; needsApproval: boolean }
+export interface PluginInfo { name: string; title: string; description: string; version: string; enabled: boolean; error?: string; tools: PluginTool[] }
+
 export const api = {
   me: () => req<{ user: User | null; devLogin: boolean; googleLogin: boolean }>('GET', '/auth/me'),
   setTimezone: (timezone: string) => req<{ ok: true }>('POST', '/auth/timezone', { timezone }),
@@ -52,6 +55,10 @@ export const api = {
   apps: (search = '', category = '') => req<AppsResponse>('GET', `/apps?search=${encodeURIComponent(search)}&category=${encodeURIComponent(category)}`),
   connect: (slug: string, botId?: string, seq?: number) => req<{ redirectUrl: string }>('POST', `/apps/${slug}/connect`, { botId, seq }),
   disconnect: (slug: string) => req<{ ok: true }>('DELETE', `/apps/${slug}`),
+
+  pluginsList: () => req<{ plugins: PluginInfo[] }>('GET', '/plugins'),
+  setPluginEnabled: (name: string, enabled: boolean) => req<{ ok: true }>('PATCH', `/plugins/${encodeURIComponent(name)}`, { enabled }),
+  rescanPlugins: () => req<{ plugins: PluginInfo[] }>('POST', '/plugins/rescan'),
 
   roomMembers: (id: string) => req<{ members: RoomMember[] }>('GET', `/rooms/${id}/members`),
   setRoomMembers: (id: string, botIds: string[]) => req<{ ok: true; members: string[] }>('PUT', `/rooms/${id}/members`, { botIds }),

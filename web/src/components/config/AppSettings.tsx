@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Toolkit } from '@shared/types';
 import { BotAvatarFor } from '../../avatar/BotAvatar';
+import { api, type PluginInfo } from '../../lib/api';
 import { configApi, type ComputerDetails } from '../../lib/configApi';
 import { relativeShort } from '../../lib/time';
 import { useConfigUI, type AppSection, type Theme } from '../../configStore';
@@ -10,7 +11,7 @@ import { computerStatusText } from '../DetailsPanel';
 import { Icon } from '../Icon';
 import { ToolkitLogo } from '../ToolkitLogo';
 import { Glyph } from './glyphs';
-import { ConfirmButton } from './ui';
+import { ConfirmButton, Switch } from './ui';
 import { ModelProviderSection } from './ModelProviderSection';
 
 const SECTIONS: { id: AppSection; label: string }[] = [
@@ -19,6 +20,7 @@ const SECTIONS: { id: AppSection; label: string }[] = [
   { id: 'model', label: 'Model provider' },
   { id: 'permissions', label: 'Permissions' },
   { id: 'apps', label: 'Connected apps' },
+  { id: 'plugins', label: 'Plugins' },
   { id: 'account', label: 'Account' },
 ];
 
@@ -52,6 +54,7 @@ export function AppSettings() {
           {section === 'computer' && <ComputerSection />}
           {section === 'permissions' && <PermissionsSection />}
           {section === 'apps' && <AppsSection />}
+          {section === 'plugins' && <PluginsSection />}
           {section === 'account' && <AccountSection />}
         </div>
       </div>
@@ -251,6 +254,84 @@ function AppsSection() {
             </div>
           ))}
         </div>
+      </section>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function PluginsSection() {
+  const [plugins, setPlugins] = useState<PluginInfo[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    api.pluginsList()
+      .then((r) => { setPlugins(r.plugins); setError(null); })
+      .catch((e) => { setPlugins([]); setError((e as Error).message); });
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const toggle = async (p: PluginInfo, enabled: boolean) => {
+    setBusy(p.name); setError(null);
+    try {
+      await api.setPluginEnabled(p.name, enabled);
+      setPlugins((cur) => cur?.map((x) => (x.name === p.name ? { ...x, enabled } : x)) ?? cur);
+    } catch (e) { setError((e as Error).message); }
+    finally { setBusy(null); }
+  };
+
+  const rescan = async () => {
+    setBusy('rescan'); setError(null);
+    try { setPlugins((await api.rescanPlugins()).plugins); }
+    catch (e) { setError((e as Error).message); }
+    finally { setBusy(null); }
+  };
+
+  return (
+    <>
+      <PageHead title="Plugins" sub="Extra tools installed on the server, under plugins/. Bots use them like built-in tools." />
+      <section className="cfg-section">
+        <div className="cfg-section__label">Installed plugins</div>
+        <div className="cfg-card">
+          {plugins === null ? <div className="cfg-empty cfg-empty--flat">Loading…</div> : plugins.length === 0 ? (
+            <div className="cfg-empty cfg-empty--flat">
+              Put a folder in plugins/ on the server, then hit Rescan. Each plugin is a folder with a plugin.json manifest and a JavaScript entry file.
+            </div>
+          ) : plugins.map((p) => (
+            <div key={p.name} className="cfg-row plugin-row">
+              <div className="cfg-row__text">
+                <div className="cfg-row__title">
+                  {p.title}
+                  <span className="cfg-chip cfg-chip--muted">v{p.version}</span>
+                  {!p.enabled && <span className="cfg-chip cfg-chip--muted">Off</span>}
+                </div>
+                {p.description && <div className="cfg-row__sub plugin-row__desc">{p.description}</div>}
+                {p.tools.length > 0 && (
+                  <ul className="plugin-tools" aria-label={`Tools in ${p.title}`}>
+                    {p.tools.map((t) => (
+                      <li key={t.name} className="plugin-tool">
+                        <span className="plugin-tool__name">{t.name}</span>
+                        {t.needsApproval && <span className="cfg-chip cfg-chip--muted">Asks approval</span>}
+                        <span className="plugin-tool__desc" title={t.description}>{t.description}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {p.error && <div className="cfg-error cfg-error--small">{p.error}</div>}
+              </div>
+              <Switch on={p.enabled} disabled={busy === p.name} onChange={(v) => toggle(p, v)} label={`Enable ${p.title}`} />
+            </div>
+          ))}
+        </div>
+        {error && <div className="cfg-error">{error}</div>}
+        <div className="plugin-actions">
+          <button type="button" className="cfg-btn cfg-btn--secondary" disabled={busy !== null} onClick={rescan}>
+            {busy === 'rescan' ? 'Rescanning…' : 'Rescan plugins'}
+          </button>
+        </div>
+        <div className="cfg-field__hint">Rescan reloads plugins/ from disk. Turning a plugin off hides its tools from every Bot without deleting it.</div>
       </section>
     </>
   );
