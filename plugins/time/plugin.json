@@ -1,0 +1,7 @@
+{
+  "name": "time",
+  "title": "Time",
+  "description": "Tells the current time in any timezone.",
+  "version": "1.0.0",
+  "main": "index.js"
+}

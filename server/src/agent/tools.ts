@@ -13,6 +13,7 @@ import { createRoom, postToRoom } from './rooms.js';
 import type { ActivityKind } from '../types.js';
 import { Cron } from 'croner';
 import { env } from '../env.js';
+import { isPluginTool, pluginActivity, pluginPolicy } from '../plugins.js';
 
 const MAX_HOPS = 4;
 
@@ -523,8 +524,12 @@ export function functionSchemas() {
 
 export type Decision = 'allow' | 'ask' | 'block';
 
-export function policyFor(userId: string, toolName: string, args: any): { decision: Decision; key: string; toolkit?: string; title: string } {
+export async function policyFor(userId: string, toolName: string, args: any): Promise<{ decision: Decision; key: string; toolkit?: string; title: string }> {
   if (toolMap.has(toolName)) return { decision: 'allow', key: toolName, title: toolName };
+  if (isPluginTool(toolName)) {
+    const pluginTool = toolName.split('__')[2] ?? toolName;
+    return { decision: await pluginPolicy(toolName), key: toolName, title: `use ${pluginTool}` };
+  }
   if (toolName.startsWith('mcp__')) return { decision: 'allow', key: toolName, title: toolName };
   const slugs = innerToolSlugs(toolName, args);
   if (!slugs.length) return { decision: 'allow', key: toolName, title: toolName };
@@ -558,6 +563,7 @@ export function activityFor(name: string): { kind: ActivityKind; label: string }
   const t = toolMap.get(name);
   if (t) return { kind: t.activity, label: t.label };
   if (name.startsWith('mcp__')) return { kind: 'working', label: 'Using an MCP tool' };
+  if (isPluginTool(name)) return { kind: 'working', label: pluginActivity(name) };
   if (name === 'COMPOSIO_SEARCH_TOOLS' || name === 'COMPOSIO_GET_TOOL_SCHEMAS') return { kind: 'connecting_service', label: 'Using a connected app' };
   return { kind: 'connecting_service', label: 'Using a connected app' };
 }

@@ -12,6 +12,7 @@ import { repairHistory } from './history.js';
 import { maybeCompact, noteUsage } from './memory.js';
 import { activityFor, functionSchemas, humanizeSlug, policyFor, runComposioTool, toolMap, type ToolCtx, type ToolResult } from './tools.js';
 import { isMcpTool, mcpSchemas, runMcpTool } from '../mcp.js';
+import { isPluginTool, pluginSchemas, runPluginTool } from '../plugins.js';
 
 export type Trigger =
   | { type: 'user'; text: string }
@@ -214,6 +215,7 @@ async function runTurnInner(botId: string, trigger: Trigger) {
       ...functionSchemas(),
       ...(await composioTools(userId)),
       ...(await mcpSchemas()),
+      ...(await pluginSchemas()),
       ...providerSearchTools(),
     ];
 
@@ -261,13 +263,13 @@ async function processCalls(ctx: ToolCtx, st: PendingState): Promise<boolean> {
 
     // Was this call just approved/denied?
     const ap = st.approvalId ? (db.prepare('SELECT * FROM approvals WHERE id=?').get(st.approvalId) as any) : null;
-    let decision = policyFor(userId, c.name, args).decision;
+    let decision = (await policyFor(userId, c.name, args)).decision;
     if (ap && ap.call_id === c.call_id) {
       if (ap.status === 'pending') return true;
       decision = ap.status === 'denied' ? 'block' : 'allow';
       st.approvalId = '';
     } else if (decision === 'ask') {
-      const pol = policyFor(userId, c.name, args);
+      const pol = await policyFor(userId, c.name, args);
       const approvalId = newId('apr');
       const tk = pol.toolkit ? await toolkitInfo(pol.toolkit) : undefined;
       const card = appendRow(botId, 'card', {
@@ -289,7 +291,7 @@ async function processCalls(ctx: ToolCtx, st: PendingState): Promise<boolean> {
       updateRow(botId, c.rowSeq, { ...body, status: 'denied', summary: 'Not allowed' });
     } else {
       const act = activityFor(c.name);
-      const pol = policyFor(userId, c.name, args);
+      const pol = await policyFor(userId, c.name, args);
       const detail = c.name === 'send_to_bot' ? String(args.bot_name ?? '') : !toolMap.has(c.name) && pol.toolkit ? (await toolkitInfo(pol.toolkit))?.name ?? pol.toolkit : undefined;
       setLive(botId, { isRunning: true, activity: { kind: c.name === 'send_to_bot' ? 'messaging_named' : act.kind, detail, since: now() }, awaiting: null });
       try {
@@ -298,7 +300,9 @@ async function processCalls(ctx: ToolCtx, st: PendingState): Promise<boolean> {
           ? await impl.impl(args, { ...ctx, depth: st.depth })
           : isMcpTool(c.name)
             ? await runMcpTool(c.name, args)
-            : await runComposioTool(ctx, c.name, args);
+            : isPluginTool(c.name)
+              ? await runPluginTool(c.name, args, ctx)
+              : await runComposioTool(ctx, c.name, args);
         updateRow(botId, c.rowSeq, { ...body, status: 'done', summary: res.summary });
       } catch (e: any) {
         res = { output: `Tool error: ${e?.message ?? e}` };

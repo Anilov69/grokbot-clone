@@ -12,6 +12,7 @@ import { computerState, ensureComputer, refreshComputer, suspendComputer } from 
 import { orgo } from './orgo.js';
 import { catalog, composioEnabled, connectedToolkits, deleteConnection, disconnect, googleProfile, startConnect, startGoogleLogin, toolkitInfo } from './composio.js';
 import { runRoutine, scheduleRoutine, unscheduleRoutine } from './routines.js';
+import { pluginStatus, rescanPlugins, setPluginEnabled } from './plugins.js';
 import { deleteEventTrigger } from './triggers.js';
 import { dispatchRoomMessage } from './agent/rooms.js';
 import { voiceApi } from './voice.js';
@@ -378,6 +379,22 @@ api.get('/bots/:id/screenshot', async (c) => {
 });
 
 // ---------- apps (Composio marketplace) ----------
+
+// ---------- plugins ----------
+
+api.get('/plugins', async (c) => c.json({ plugins: await pluginStatus() }));
+
+api.patch('/plugins/:name', async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  if (typeof body?.enabled !== 'boolean') return c.json({ error: 'enabled must be true or false' }, 400);
+  const ok = await setPluginEnabled(c.req.param('name'), body.enabled);
+  return ok ? c.json({ ok: true }) : c.json({ error: 'not found' }, 404);
+});
+
+api.post('/plugins/rescan', async (c) => {
+  await rescanPlugins();
+  return c.json({ plugins: await pluginStatus() });
+});
 
 api.get('/apps', async (c) => {
   const user = c.get('user');
