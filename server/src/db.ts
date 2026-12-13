@@ -176,6 +176,7 @@ addColumn('bots', 'voice_language', "TEXT NOT NULL DEFAULT 'auto'");
 addColumn('routines', 'last_completed_at', 'INTEGER');
 addColumn('routines', 'last_error', 'TEXT');
 addColumn('users', 'timezone', 'TEXT');
+addColumn('users', 'password_hash', 'TEXT');
 
 // Turns waiting for a bot, persisted so a restart does not lose them.
 db.exec(`

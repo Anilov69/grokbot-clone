@@ -4,20 +4,44 @@ import { api } from '../lib/api';
 import { useStore } from '../store';
 import { TrafficLights } from './Sidebar';
 
+/**
+ * Sign-in card. Email + password is always available (no emailed code, no
+ * third-party setup); Google and the dev sign-in appear only when the server
+ * has them enabled.
+ */
 export function SignIn() {
   const devLogin = useStore((s) => s.devLogin);
   const googleLogin = useStore((s) => s.googleLogin);
   const checkAuth = useStore((s) => s.checkAuth);
+  const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [devEmail, setDevEmail] = useState('');
+  const [devName, setDevName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(() => (new URLSearchParams(location.search).get('login') === 'failed' ? 'Sign-in didn’t finish. Try again.' : null));
 
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.includes('@')) { setError('Enter an email address.'); return; }
+    if (password.length < 8) { setError('Use a password with at least 8 characters.'); return; }
+    setBusy(true); setError(null);
+    try {
+      if (mode === 'register') await api.register(email.trim(), password, name.trim() || undefined);
+      else await api.passwordLogin(email.trim(), password);
+      await checkAuth();
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+
   const dev = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.includes('@')) { setError('Enter an email address'); return; }
+    if (!devEmail.includes('@')) { setError('Enter an email address'); return; }
     setBusy(true); setError(null);
-    try { await api.devLogin(email.trim(), name.trim() || undefined); await checkAuth(); } catch (err) { setError((err as Error).message); setBusy(false); }
+    try { await api.devLogin(devEmail.trim(), devName.trim() || undefined); await checkAuth(); } catch (err) { setError((err as Error).message); setBusy(false); }
   };
 
   return (
@@ -29,18 +53,34 @@ export function SignIn() {
         </div>
         <h1 className="signin__title">Grokbot</h1>
         <p className="signin__sub">AI teammates with their own computers. Hand them a task and they get it done.</p>
-        {googleLogin ? (
+
+        {googleLogin && (
           <a className="btn btn--primary signin__google" href="/api/auth/google/start">
             <GoogleG /> Sign in with Google
           </a>
-        ) : (
-          <p className="signin__sub">Google sign-in isn’t set up on this server.{devLogin ? ' Use the dev sign-in below.' : ''}</p>
         )}
+        {googleLogin && <div className="signin__divider"><span>or</span></div>}
+
+        <form className="signin__dev" onSubmit={submit}>
+          <div className="signin__tabs" role="tablist" aria-label="Sign in or create an account">
+            <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'is-active' : ''} onClick={() => { setMode('login'); setError(null); }}>Sign in</button>
+            <button type="button" role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'is-active' : ''} onClick={() => { setMode('register'); setError(null); }}>Create account</button>
+          </div>
+          <input className="text-input" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email" autoComplete="email" spellCheck={false} autoCapitalize="off" />
+          {mode === 'register' && (
+            <input className="text-input" placeholder="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} aria-label="Name" autoComplete="name" />
+          )}
+          <input className="text-input" type="password" placeholder={mode === 'register' ? 'Choose a password (8+ characters)' : 'Password'} value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Password" autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
+          <button type="submit" className="btn btn--primary" disabled={busy}>
+            {busy ? 'Please wait…' : mode === 'register' ? 'Create account' : 'Sign in'}
+          </button>
+        </form>
+
         {devLogin && (
           <form className="signin__dev" onSubmit={dev}>
             <div className="signin__divider"><span>Dev sign-in</span></div>
-            <input className="text-input" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email" />
-            <input className="text-input" placeholder="Name (optional)" value={name} onChange={(e) => setName(e.target.value)} aria-label="Name" />
+            <input className="text-input" type="email" placeholder="Email" value={devEmail} onChange={(e) => setDevEmail(e.target.value)} aria-label="Dev email" />
+            <input className="text-input" placeholder="Name (optional)" value={devName} onChange={(e) => setDevName(e.target.value)} aria-label="Dev name" />
             <button type="submit" className="btn btn--secondary" disabled={busy}>{busy ? 'Signing in…' : 'Continue with email'}</button>
           </form>
         )}

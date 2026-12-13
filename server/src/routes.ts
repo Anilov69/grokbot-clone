@@ -5,7 +5,7 @@ import { env } from './env.js';
 import { newId } from './lib/ids.js';
 import { AgentImportError, EFFORTS, MAX_INSTRUCTIONS, parseAgentFile } from './lib/agentImport.js';
 import { hub } from './lib/hub.js';
-import { createSession, destroySession, requireUser, userFromCookieHeader, type AuthVars } from './lib/auth.js';
+import { hashPassword, verifyPassword, createSession, destroySession, requireUser, userFromCookieHeader, type AuthVars } from './lib/auth.js';
 import { allLive, appendRow, clearConversation, emitBot, getBot, getBotRow, getRow, listBots, listRoutines, listRows, listTasks, toRoutine, updateRow } from './store.js';
 import { cancelQueued, enqueue, resolveApproval } from './agent/loop.js';
 import { computerState, ensureComputer, refreshComputer, suspendComputer } from './computer.js';
@@ -95,6 +95,62 @@ api.get('/auth/google/callback', async (c) => {
     console.error('[auth] google callback', e);
     return c.redirect(`${env.appUrl}/?login=failed`);
   }
+});
+
+// Email + password sign-in, always available: no Google setup and no emailed code.
+const authFailures = new Map<string, { count: number; until: number }>();
+const AUTH_WINDOW_MS = 15 * 60_000;
+const AUTH_MAX_FAILURES = 8;
+const AUTH_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function authThrottled(key: string): boolean {
+  const f = authFailures.get(key);
+  if (!f) return false;
+  if (f.until <= Date.now()) { authFailures.delete(key); return false; }
+  return f.count >= AUTH_MAX_FAILURES;
+}
+
+function noteAuthFailure(key: string) {
+  const f = authFailures.get(key) ?? { count: 0, until: 0 };
+  f.count += 1;
+  f.until = Date.now() + AUTH_WINDOW_MS;
+  authFailures.set(key, f);
+  if (authFailures.size > 500) for (const [k, v] of authFailures) if (v.until <= Date.now()) authFailures.delete(k);
+}
+
+api.post('/auth/register', async (c) => {
+  const { email, password, name } = await c.req.json().catch(() => ({} as any));
+  const addr = String(email ?? '').trim();
+  if (!AUTH_EMAIL.test(addr)) return c.json({ error: 'Enter a valid email address.' }, 400);
+  if (typeof password !== 'string' || password.length < 8) return c.json({ error: 'Use a password with at least 8 characters.' }, 400);
+  const existing = db.prepare('SELECT id, password_hash FROM users WHERE lower(email)=lower(?)').get(addr) as any;
+  if (existing?.password_hash) return c.json({ error: 'An account with this email already exists. Sign in instead.' }, 409);
+  // Someone who signed in with Google before can set a password on the same account.
+  if (existing) {
+    db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(password), existing.id);
+    createSession(c, existing.id);
+    return c.json({ ok: true });
+  }
+  const cleanName = typeof name === 'string' && name.trim() ? name.trim().slice(0, 80) : undefined;
+  const { id } = findOrCreateUser(addr, cleanName);
+  db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hashPassword(password), id);
+  createSession(c, id);
+  return c.json({ ok: true });
+});
+
+api.post('/auth/login', async (c) => {
+  const { email, password } = await c.req.json().catch(() => ({} as any));
+  const addr = String(email ?? '').trim();
+  const key = `${addr.toLowerCase()}|${c.req.header('x-forwarded-for') ?? ''}`;
+  if (authThrottled(key)) return c.json({ error: 'Too many attempts. Wait 15 minutes and try again.' }, 429);
+  const row = db.prepare('SELECT id, password_hash FROM users WHERE lower(email)=lower(?)').get(addr) as any;
+  if (!row || !verifyPassword(String(password ?? ''), row.password_hash)) {
+    noteAuthFailure(key);
+    return c.json({ error: 'Wrong email or password.' }, 401);
+  }
+  authFailures.delete(key);
+  createSession(c, row.id);
+  return c.json({ ok: true });
 });
 
 api.post('/auth/dev', async (c) => {

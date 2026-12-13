@@ -31,6 +31,8 @@ export const api = {
   me: () => req<{ user: User | null; devLogin: boolean; googleLogin: boolean }>('GET', '/auth/me'),
   setTimezone: (timezone: string) => req<{ ok: true }>('POST', '/auth/timezone', { timezone }),
   devLogin: (email: string, name?: string) => req<{ ok: true }>('POST', '/auth/dev', { email, name }),
+  register: (email: string, password: string, name?: string) => req<{ ok: true }>('POST', '/auth/register', { email, password, name }),
+  passwordLogin: (email: string, password: string) => req<{ ok: true }>('POST', '/auth/login', { email, password }),
   logout: () => req<{ ok: true }>('POST', '/auth/logout'),
 
   bots: () => req<{ bots: Bot[]; live: LiveState[] }>('GET', '/bots'),
